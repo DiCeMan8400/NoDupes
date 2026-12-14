@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No Dupes</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="64x64">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="claude:search" content="No Dupes is a cooperative online word party game for remote teams. One player guesses a secret word from one-word clues written by teammates, and any clues that match each other cancel out. Players join a shared table by link during a video call and play in real time, starting with an optional coached practice round that doesn't count. Three modes: Classic, Phrases (guess a phrase from clues of up to three words), and Parameter Sniffing (everyone but one player gets the secret word, and the table votes to catch them). Game-night tabletop look: deep cobalt table with faint rings, hot-pink buttons and a ringed pink card back on a stacked deck, hand-lettered index-card clues with red DUPE stamps, and a little robot coach.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=JetBrains+Mono:wght@400;700&family=Outfit:wght@400;500;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a loud, friendly party game for a team on a video call; short, warm, playful copy.
+   IDEA: a game night tabletop: a printed deck, hand-lettered index-card clues, and dupes that get rubber-stamped out.
+   PICTURE: the live table itself: a stacked deck with a ringed card back, marker clues, red DUPE stamps, a robot coach.
+   COLOUR and TYPE: cobalt table with faint rings, deeper cobalt header band, hot-pink accent (buttons, card backs), cherry stamp red;
+     white type on the table, midnight ink on white cards. Bowlby One for print, Permanent Marker for anything a player writes, Outfit for the rest.
+   LAYOUT: header band, round tracker over the stage (deck + clues) beside a players/score rail; stacks under 860px. */
+:root{color-scheme:light dark;
+/* the table (page background) and the type that sits on it */
+--bg:light-dark(#2340e0,#0c1238);--tink:light-dark(#ffffff,#eef0ff);--tmuted:light-dark(#d3dbff,#a3acd8);
+--goodT:light-dark(#a6ffcb,#7ff0b1);--badT:light-dark(#ffc6d1,#ff9fb2);
+/* cards, panels and buttons, and the type on them */
+--card:light-dark(#ffffff,#1a2152);--cardInk:light-dark(#12152e,#eef0ff);--cardMuted:light-dark(#5a5f86,#a3acd8);
+--line:light-dark(#0b0e2a,#c3cbff);--acc:light-dark(#ff4fa3,#ff5fae);--accDeep:light-dark(#d92f83,#c9368a);--accInk:#12152e;
+--good:light-dark(#087a43,#4fd08f);--goodInk:light-dark(#ffffff,#08291a);--bad:light-dark(#d3122e,#ff6b84);--wash:light-dark(#fff0f6,#2a2150);
+--marker:light-dark(#2340e0,#a9b8ff);--rule:light-dark(rgba(35,64,224,.12),rgba(169,184,255,.10));--margin:light-dark(rgba(211,18,46,.35),rgba(255,107,132,.3));
+--ring:light-dark(rgba(255,255,255,.09),rgba(255,95,174,.07));--band:light-dark(#1529a8,#060a24);--bandInk:#ffffff;
+--ink:var(--tink);--muted:var(--tmuted);
+--sh:4px 4px 0 var(--line)}
+/* anything printed on white stock uses card ink */
+.panel,.clue,.mystery,.btn,input,select,.fan .clue,.sus{--ink:var(--cardInk);--muted:var(--cardMuted);color:var(--ink)}
+.clue.blank,.btn.ghost{--ink:var(--tink);--muted:var(--tmuted);color:var(--ink)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+button{color:inherit}
+body{margin:0;color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+  background:radial-gradient(circle at 1.2px 1.2px,var(--ring) 1.2px,transparent 1.6px) 0 0/14px 14px,
+    repeating-radial-gradient(circle at 88% 0,transparent 0 46px,var(--ring) 46px 49px),var(--bg);background-attachment:fixed}
+h1,h2,.disp{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select{font:inherit}
+.btn{min-height:44px;padding:9px 18px;border:2.5px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--sh);cursor:pointer;font-weight:700;transition:transform .1s,box-shadow .1s}
+.btn:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--line)}
+.btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:1px 1px 0 var(--line)}
+.btn.pri{background:var(--acc);color:var(--accInk)}
+.btn.ghost{background:transparent;box-shadow:none;border-style:dashed;border-color:color-mix(in srgb,var(--tink) 70%,transparent)}
+.btn.ghost:hover:not(:disabled){background:color-mix(in srgb,var(--tink) 14%,transparent);box-shadow:none;transform:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.num:focus-visible,.tog:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+input[type=text],select{min-height:48px;font-size:17px;padding:8px 14px;border:2.5px solid var(--line);border-radius:12px;background:var(--card);width:100%;box-shadow:inset 2px 2px 0 rgba(0,0,0,.06)}
+#cluein,#guessin{font-family:"Permanent Marker",cursive;font-size:20px;color:var(--marker)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px max(4vw,16px);background:var(--band);color:var(--bandInk);
+  --claude-radius:12px;--claude-height:44px;--claude-font-family:Outfit,system-ui,sans-serif}
+header .btn{box-shadow:3px 3px 0 var(--acc);border-color:var(--band);color:#12152e;background:#fff}
+header .btn.ghost{background:transparent;color:var(--bandInk);border-color:var(--bandInk);box-shadow:none}
+.logo{font-family:"Bowlby One",sans-serif;font-size:27px;display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;cursor:pointer;line-height:1}
+.logo svg{width:34px;height:34px;flex:none}
+/* the tagline sits under the wordmark, in the body face */
+.logo .lw{display:grid;gap:4px}.tagline{font:600 12px/1 Outfit,system-ui,sans-serif;letter-spacing:.02em;opacity:.85}
+.dupe{position:relative;display:inline-block;isolation:isolate}
+.dupe::before,.dupe::after{content:attr(data-t);position:absolute;left:0;top:0;-webkit-text-fill-color:transparent;-webkit-text-stroke:1.4px currentColor;z-index:-1;pointer-events:none}
+.dupe::before{transform:translate(.07em,.05em);opacity:.55}.dupe::after{transform:translate(.14em,.1em);opacity:.25}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:2px solid var(--bandInk);border-radius:99px;color:var(--bandInk);font-weight:700;font-size:14px;white-space:nowrap}
+.sp{flex:1}
+/* the host's people and share slots are empty on the game's own server, and would still take a gap in the header */
+header>:is(claude-people,claude-share):empty{display:none}
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 48px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:2.5px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:18px}
+.stage{display:grid;gap:22px}
+.phase{font-size:clamp(28px,4.2vw,42px)}
+.sub{color:var(--muted);font-size:17px;margin:6px 0 0;max-width:62ch}
+/* round tracker */
+.steps{display:flex;gap:6px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.steps li{display:flex;align-items:center;gap:6px;padding:4px 12px 4px 5px;border-radius:99px;border:2px solid color-mix(in srgb,var(--tink) 30%,transparent);font-size:13px;font-weight:700;color:var(--muted)}
+.steps li i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--tink) 18%,transparent);font-style:normal;font-size:11px}
+.steps li.done{color:var(--ink);border-color:var(--tink)}.steps li.done i{background:var(--good);color:var(--goodInk)}
+.steps li.now{background:var(--tink);color:#12152e;border-color:var(--line)}.steps li.now i{background:var(--acc);color:var(--accInk)}
+/* the deck */
+.mystery{position:relative;margin:4px auto 18px;width:min(100%,460px);aspect-ratio:7/4;border:3px solid var(--line);border-radius:22px;
+  background:linear-gradient(160deg,var(--card) 60%,color-mix(in srgb,var(--card) 90%,var(--bg)));display:grid;place-items:center;text-align:center;padding:22px;transform:rotate(-1.5deg);
+  box-shadow:6px 7px 0 -2px var(--card),6px 7px 0 .5px var(--line),12px 14px 0 -2px var(--card),12px 14px 0 .5px var(--line),16px 22px 18px rgba(0,0,0,.18)}
+.mystery .w{font-family:"Bowlby One",sans-serif;font-size:clamp(32px,7vw,58px);line-height:1;overflow-wrap:anywhere}
+.mystery .lbl{position:absolute;top:12px;left:16px;font-size:13px;font-weight:700;color:var(--muted)}
+.mystery::after{content:"";position:absolute;right:14px;bottom:12px;width:30px;height:30px;border-radius:50%;opacity:.55;
+  background:repeating-radial-gradient(circle,var(--acc) 0 2px,transparent 2px 5px)}
+.mystery.back{color:#fff;background:repeating-radial-gradient(circle at 50% 50%,var(--acc) 0 12px,var(--accDeep) 12px 24px);
+  box-shadow:inset 0 0 0 9px #fff,inset 0 0 0 11.5px #0b0e2a,6px 7px 0 -2px var(--accDeep),6px 7px 0 .5px var(--line),12px 14px 0 -2px var(--accDeep),12px 14px 0 .5px var(--line),16px 22px 18px rgba(0,0,0,.2)}
+.mystery.back .w{font-size:clamp(58px,12vw,100px);text-shadow:4px 4px 0 #0b0e2a;-webkit-text-stroke:2px #0b0e2a}
+.mystery.back .lbl{color:#12152e;top:16px;left:22px;background:#fff;padding:0 6px;border-radius:6px}
+.mystery.back::after{display:none}
+.mystery.slim{aspect-ratio:auto;padding:38px 22px 24px}
+.mystery.shake{animation:shake .5s}
+/* number picks: five face-down cards in a fan */
+.nums{display:flex;justify-content:center;gap:4px;padding-top:6px}
+/* The button stays put in the fan as the hover area; only its face lifts, so the card never slides out from under the pointer. */
+.num{--r:0deg;--y:0px;width:68px;height:92px;padding:0;border:0;border-radius:12px;background:none;color:#12152e;cursor:pointer;font:30px "Bowlby One",sans-serif;transform:rotate(var(--r)) translateY(var(--y))}
+.num>span{display:grid;place-items:center;box-sizing:border-box;width:100%;height:100%;border:3px solid var(--line);border-radius:12px;
+  background:radial-gradient(circle,#fff 0 21px,transparent 22px),repeating-radial-gradient(circle,var(--acc) 0 6px,var(--accDeep) 6px 12px);box-shadow:var(--sh);transition:transform .15s}
+.num+.num{margin-left:-8px}
+.num:nth-child(1){--r:-16deg;--y:18px}.num:nth-child(2){--r:-8deg;--y:5px}.num:nth-child(4){--r:8deg;--y:5px}.num:nth-child(5){--r:16deg;--y:18px}
+.num:hover:not(:disabled)>span{transform:translateY(calc(-1 * var(--y))) rotate(calc(-1 * var(--r))) translateY(-14px)}
+/* clues: hand-lettered index cards */
+.clues{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px}
+.clue{position:relative;padding:30px 12px 12px;border:2.5px solid var(--line);border-radius:10px;box-shadow:var(--sh);text-align:center;min-height:118px;display:flex;flex-direction:column;justify-content:center;gap:4px;overflow:hidden;
+  background:linear-gradient(transparent 0 22px,var(--margin) 22px 24px,transparent 24px),repeating-linear-gradient(transparent 0 23px,var(--rule) 23px 25px),var(--card)}
+.clue:nth-child(3n+1){transform:rotate(-1.4deg)}.clue:nth-child(3n+2){transform:rotate(1.1deg)}.clue:nth-child(4n+3){transform:rotate(-.4deg)}
+/* clue lettering shrinks for long words (.long, .xl) instead of breaking them; a word too long even then hyphenates */
+.clue .t{font:26px/1.1 "Permanent Marker",cursive;color:var(--marker);overflow-wrap:break-word;hyphens:auto}
+.clue .by{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--muted)}
+.clue .by .av{width:20px;height:20px;border-width:1.5px;font-size:10px}
+.clue .why{font-size:12px;font-weight:700;color:var(--bad)}
+.clue.out{background:linear-gradient(transparent 0 22px,var(--margin) 22px 24px,transparent 24px),var(--wash);box-shadow:none}
+.clue.out .t{opacity:.62}
+.clue.out .t{text-decoration:line-through 3px var(--bad)}
+.stamp{position:absolute;right:7px;top:5px;transform:rotate(9deg);padding:0 9px 2px;border:3px solid var(--bad);border-radius:7px;color:var(--bad);
+  font:16px/1.15 "Bowlby One",sans-serif;white-space:nowrap;background:color-mix(in srgb,var(--wash) 70%,transparent);pointer-events:none;
+  -webkit-mask:repeating-linear-gradient(35deg,#000 0 7px,rgba(0,0,0,.75) 7px 9px)}
+.clue .tog{position:relative;margin-top:6px;min-height:36px;padding:4px 10px;font-size:13px;border:2px solid var(--line);border-radius:9px;background:var(--card);cursor:pointer;font-weight:700}
+.clue.blank{border-style:dashed;box-shadow:none;background:transparent;color:var(--muted)}
+.clue.blank .t{font-family:"Bowlby One",sans-serif;color:var(--muted)}
+.clue.done .t{color:var(--good);font-family:"Bowlby One",sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.form{display:flex;gap:12px;flex-wrap:wrap;max-width:560px}
+.form input{flex:1 1 220px}
+.note{font-size:14px;color:var(--muted)}
+.err{color:var(--badT);font-weight:700}
+.panel .err{color:var(--bad)}
+/* rail */
+.side{display:grid;gap:20px}
+.side h2{font-size:20px;margin-bottom:10px}
+.pl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pl li{display:flex;align-items:center;gap:10px;min-height:44px;padding:3px 6px;border-radius:12px}
+.pl li.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.pl li.on .av{box-shadow:0 0 0 3px var(--card),0 0 0 5.5px var(--acc)}
+.av{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:15px;color:#16130c;overflow:hidden}
+.av.bot{border-radius:11px}.av svg{width:100%;height:100%;display:block}
+.pl .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;border:2px solid var(--line);white-space:nowrap}
+.tag.g{background:var(--acc);color:var(--accInk)}
+.tag.ok{background:var(--good);color:var(--goodInk);border-color:var(--good)}
+.tag.lead{background:var(--line);color:var(--card)}
+.x{width:32px;height:32px;border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:20px;border-radius:8px}
+.x:hover{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.track{display:grid;grid-template-columns:repeat(auto-fill,minmax(22px,1fr));gap:7px}
+.dot{aspect-ratio:3/4;border:2px solid color-mix(in srgb,var(--line) 45%,transparent);border-radius:5px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
+.dot:nth-child(odd){transform:rotate(-3deg)}.dot:nth-child(even){transform:rotate(2deg)}
+.dot.won{background:var(--good);border-color:var(--line);color:var(--goodInk)}.dot.won::after{content:"✓"}
+.dot.lost{background:repeating-linear-gradient(-45deg,var(--bad) 0 3px,transparent 3px 6px);border-color:var(--bad)}
+.dot.now{background:var(--acc);border-color:var(--line);transform:translateY(-4px)}
+.score{font:48px/1 "Bowlby One",sans-serif}
+.verdict{font-size:clamp(30px,5vw,48px)}
+.clue .t.long{font-size:20px}.clue .t.xl{font-size:16px}
+/* a struck card makes room at the top for its stamp, clear of the clue */
+.clue.out{padding-top:40px}
+/* read by screen readers only: the live region for messages and phase changes, and header button labels on phones */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+header .hbtn{display:inline-flex;align-items:center;gap:8px}header .hbtn svg{flex:none}
+.mystery .w.ph{font-size:clamp(24px,4.6vw,40px);line-height:1.1;text-wrap:balance}
+/* the sniffer vote's suspects */
+.suspects{display:flex;flex-wrap:wrap;gap:12px}
+.sus{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 18px 6px 8px;border:2.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--cardInk);box-shadow:var(--sh);cursor:pointer;font-weight:700}
+.sus[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+.sus:disabled{cursor:default}
+.sus:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+/* Parameter Sniffing: a query editor, dark in both themes like a real one, in monospace: the topic as a query, the 16
+   words as a results grid, the clues as a query log. Every colour on the dark panel clears 4.5:1. */
+.sq,.qlog{background:#0e1428;color:#dfe6ff;border:2.5px solid var(--line);border-radius:14px;box-shadow:var(--sh);overflow:hidden}
+.sqbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#1b2347;font:700 13px "JetBrains Mono",ui-monospace,Consolas,monospace;color:#b4c0ec}
+.sqdots{flex:none;width:42px;height:10px;background:radial-gradient(circle,#ff5f6d 4px,transparent 5px) 0 0/14px 10px no-repeat,radial-gradient(circle,#ffd23f 4px,transparent 5px) 14px 0/14px 10px no-repeat,radial-gradient(circle,#5ee08f 4px,transparent 5px) 28px 0/14px 10px no-repeat}
+.sqcode{display:block;padding:12px 14px;font:14px/1.55 "JetBrains Mono",ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid #2a3462}
+.sqcode .kw{color:#ff8ac6;font-weight:700}.sqcode .str{color:#9ef0b0}.sqcode .prm{color:#ffd23f;font-weight:700}.sqcode .cm{color:#9aa6d6}.sqcode .nul{color:#ff9fb2;font-style:italic}
+.rs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;padding:8px 14px 14px;font:15px "JetBrains Mono",ui-monospace,Consolas,monospace}
+.rrow{display:flex;align-items:center;gap:10px;min-height:34px;padding:4px 8px;border:0;border-bottom:1px solid #222b55;background:none;color:inherit;font:inherit;text-align:left}
+button.rrow{cursor:pointer;border-radius:6px}button.rrow:hover:not(:disabled){background:#26305e}button.rrow:focus-visible{outline:3px solid var(--acc);outline-offset:-2px}
+.rn{color:#8f9bd0;min-width:2.2ch;text-align:right;font-size:13px}
+.rrow.hit{background:#ffd23f;color:#12152e;border-radius:6px}.rrow.hit .rn{color:#3d3a1a}
+.rk{margin-left:auto;padding:1px 6px;border-radius:5px;background:#12152e;color:#ffd23f;font-weight:700;font-size:12px}
+.qlog{list-style:none;margin:0;padding:10px 14px;display:grid;gap:2px;font:15px/1.6 "JetBrains Mono",ui-monospace,Consolas,monospace}
+.qlog li{display:flex;gap:12px;min-width:0}.qlog .qn{flex:none;min-width:9ch;color:#8fd3ff}.qlog .qn::after{content:" >";color:#8f9bd0}.qlog .qc{color:#fff;overflow-wrap:anywhere}
+.qlog .qnow .qc{color:#b4c0ec;font-style:italic}.qlog .qe{color:#9aa6d6}
+.caret{display:inline-block;width:8px;height:1em;margin-left:4px;vertical-align:-2px;background:#ffd23f}
+.qtimer{margin:0;font:700 18px "JetBrains Mono",ui-monospace,Consolas,monospace}.qtimer .cd{color:#ffd23f}
+.sus>span{display:grid;text-align:left}.spid{font:400 12px "JetBrains Mono",ui-monospace,Consolas,monospace;color:var(--muted)}
+.pl .pts{min-width:2.5ch;text-align:right;font:700 14px "JetBrains Mono",ui-monospace,Consolas,monospace}
+.board{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.board li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;border-bottom:1.5px dashed color-mix(in srgb,var(--line) 35%,transparent)}
+.board .bn{display:flex;align-items:center;gap:10px;font-weight:700}.board .pts{font:700 18px "JetBrains Mono",ui-monospace,Consolas,monospace}.board .top .pts{color:var(--good)}
+.mcard.sqpic{background:#0e1428;color:#ffd23f;font:700 14px "JetBrains Mono",ui-monospace,Consolas,monospace;padding:4px}
+@media(prefers-reduced-motion:no-preference){.caret{animation:caret 1s steps(1) infinite}@keyframes caret{50%{opacity:0}}}
+/* mode choice: four tiles in two columns (one on a phone); align-items:start keeps an opened tile from stretching its neighbour */
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+@media(max-width:700px){.modes{grid-template-columns:minmax(0,1fr)}}
+.mode{background:var(--card);color:var(--cardInk);border:2.5px solid var(--line);border-radius:18px;box-shadow:var(--sh)}
+.mode.open{box-shadow:6px 6px 0 var(--acc)}
+.mhead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 16px;width:100%;padding:16px 18px;border:0;border-radius:16px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mhead:focus-visible{outline:3px solid var(--acc);outline-offset:-5px}
+.mhead:disabled{cursor:not-allowed;opacity:.5}
+.mhead::after{content:"";grid-column:3;grid-row:1/span 2;width:10px;height:10px;margin-right:4px;border:solid currentColor;border-width:0 3px 3px 0;rotate:45deg;translate:0 -3px}
+.mode.open .mhead::after{rotate:-135deg;translate:0 3px}
+.mname{font:22px/1.15 "Bowlby One",sans-serif}
+.mname .tag{font:700 12px Outfit,system-ui,sans-serif;vertical-align:middle}
+.mshort{grid-column:2;color:var(--cardMuted);font-size:15px}
+.mpic{grid-row:1/span 2;position:relative;width:74px;height:54px;flex:none}
+.mcard{position:absolute;inset:2px 10px 6px 0;display:grid;place-items:center;padding:8px 4px 2px;border:2px solid var(--line);border-radius:8px;transform:rotate(-4deg);text-align:center;font:16px/1 "Permanent Marker",cursive;color:#2340e0;background:linear-gradient(transparent 0 9px,var(--margin) 9px 10px,transparent 10px),#fff}
+.mcard.ph{font-size:11px}
+.mdetail{padding:0 18px 18px 108px}
+@media(max-width:600px){.mdetail{padding-left:18px}}
+.mdetail ul{margin:0 0 14px;padding-left:20px}.mdetail li{margin:5px 0}
+/* a button waiting for its second click; the remove × grows into a small "Remove?" */
+.btn.armed{border-style:solid;border-color:var(--badT);color:var(--badT)}
+header .btn.ghost.armed{border-color:#ffc6d1;color:#ffc6d1}
+.x.armed{width:auto;padding:0 10px;font-size:13px;font-weight:700;color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+/* the saboteur vote's evidence: each card's clues under it */
+.clist{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:var(--muted)}
+.clist s{text-decoration-color:var(--bad);text-decoration-thickness:2px}
+/* the room setup names its mode, with the same little picture as its tile */
+.lmode{gap:12px 16px}
+.lmode .note{display:block}
+.lname{font:22px/1.1 "Bowlby One",sans-serif}
+.said{margin:8px 0 0;font-size:clamp(21px,2.6vw,27px);font-weight:500;line-height:1.3}
+.said b{font:400 1.4em/1 "Permanent Marker",cursive;margin-left:.1em;overflow-wrap:anywhere}
+.verdict.correct{color:var(--goodT)}.verdict.wrong{color:var(--badT)}.verdict.pass{color:var(--muted)}
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center;padding:clamp(16px,4vw,48px) 0}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero h1{font-size:clamp(56px,10.5vw,112px)}
+.hero .lead{font-size:19px;max-width:44ch;margin:18px 0 26px}
+.fan{position:relative;height:330px;max-width:430px;width:100%;justify-self:center}
+.fan>*{position:absolute}
+.fan .clue{width:178px;min-height:120px}
+.fan .mystery{width:250px;margin:0}
+.fan .av{width:58px;height:58px;border-width:2.5px;box-shadow:var(--sh)}
+/* the start page's three modes, each with its tile's picture; the grid stretches the cards to one height */
+.ways{margin-top:28px}
+.ways h2{font-size:clamp(26px,3.4vw,34px)}
+.ways .sub{margin:6px 0 18px}
+.wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+.way{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;background:var(--card);color:var(--cardInk);border:2.5px solid var(--line);border-radius:18px;box-shadow:var(--sh)}
+.way h3{margin:0;font:22px/1.15 "Bowlby One",sans-serif}
+.way p{margin:6px 0 0;font-size:15px}
+.way .wtags{margin-top:2px;font-weight:700;font-size:13px;color:var(--cardMuted)}
+.rules{margin-top:40px}
+/* display:flex drops the browser's own disclosure triangle, so the summary draws a chevron and a Hide/Show hint. */
+.rules summary{cursor:pointer;font:20px "Bowlby One",sans-serif;min-height:44px;display:flex;align-items:center;gap:14px;list-style:none;width:fit-content;border-radius:10px}
+.rules summary::-webkit-details-marker{display:none}
+.rules summary::before{content:"";flex:none;width:10px;height:10px;margin:0 2px 0 4px;border:solid currentColor;border-width:0 3.5px 3.5px 0;rotate:-45deg}
+.rules[open]>summary::before{rotate:45deg;translate:0 -3px}
+.rules summary::after{content:"Show";content:"Show"/"";font:700 13px Outfit,system-ui,sans-serif;color:var(--muted);padding:2px 10px;border:2px solid color-mix(in srgb,var(--tink) 35%,transparent);border-radius:99px}
+.rules[open]>summary::after{content:"Hide";content:"Hide"/""}
+.rules summary:hover::after{color:var(--ink);border-color:var(--tink)}
+.rules summary:focus-visible{outline:3px solid var(--acc);outline-offset:4px}
+.rules ol{padding-left:22px;max-width:70ch}
+/* the mode these rules are for, beside the heading */
+.rules .rmode{font:700 13px Outfit,system-ui,sans-serif;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--tink) 16%,transparent)}.rules li{margin:6px 0}
+.coach{position:relative;background:var(--acc);color:var(--accInk);border:2.5px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:16px 20px 14px 76px;transform:rotate(-.5deg);max-width:720px}
+.coach .av{position:absolute;left:16px;top:16px;width:46px;height:46px;background:#fff}
+.coach .ctag{display:inline-block;font:15px "Bowlby One",sans-serif;margin-bottom:4px}
+.coach ul{margin:0;padding-left:20px}.coach li{margin:4px 0;font-size:16px}
+.coach b{background:#fff;color:#12152e;padding:0 5px;border-radius:5px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90vw}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.list li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1.5px dashed color-mix(in srgb,var(--line) 35%,transparent);padding:6px 0}
+.list b{font-family:"Bowlby One",sans-serif;font-weight:400}
+.load{padding:80px 0;text-align:center;font-size:20px}
+.namebox{max-width:560px;margin:56px auto}
+.linkbtn{background:none;border:0;padding:0;min-height:24px;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}
+.confetti i{position:absolute;top:-16px;width:10px;height:15px;border-radius:2px;animation:fall var(--d) cubic-bezier(.25,.6,.45,1) var(--w) forwards}
+@keyframes fall{to{transform:translate(var(--x),108vh) rotate(var(--r))}}
+@media(prefers-reduced-motion:no-preference){
+  .pop{animation:pop .4s cubic-bezier(.3,1.6,.6,1) both}@keyframes pop{from{transform:scale(.8) rotate(-5deg);opacity:0}}
+  .flip{animation:flip .55s cubic-bezier(.3,1.3,.6,1) both}@keyframes flip{from{transform:rotateY(90deg) rotate(-1.5deg)}}
+  .thunk{animation:thunk .35s cubic-bezier(.2,1.4,.5,1) both}@keyframes thunk{from{transform:rotate(30deg) scale(2.4);opacity:0}}
+  @keyframes shake{20%{transform:translateX(-10px) rotate(-3deg)}40%{transform:translateX(9px) rotate(0)}60%{transform:translateX(-6px) rotate(-2deg)}80%{transform:translateX(4px) rotate(-1deg)}}
+  .rules summary::before{transition:rotate .15s,translate .15s}
+  .wobble{animation:wobble 3.5s ease-in-out infinite}@keyframes wobble{50%{transform:translateY(-6px) rotate(3deg)}}
+  /* Motion below uses the separate translate/scale/rotate properties, so it adds to each card's resting tilt instead of replacing it. */
+  @keyframes rise{from{translate:0 18px;opacity:0}}
+  @keyframes float{50%{translate:0 -7px}}
+  @keyframes bob{50%{translate:0 -9px}}
+  @keyframes beat{50%{scale:1.22}}
+  @keyframes hop{50%{translate:0 -4px}}
+  @keyframes breathe{50%{opacity:.5}}
+  @keyframes spin{to{rotate:360deg}}
+  @keyframes ping{from{scale:1}50%{scale:1.25}}
+  @keyframes blink{0%,92%,100%{scale:1 1}95%{scale:1 .1}}
+  @keyframes deal{from{translate:0 -110px;scale:.5;opacity:0}}
+  @keyframes bump{35%{scale:1.4;color:var(--acc)}}
+  @keyframes bounce{0%{scale:.3;opacity:0}55%{scale:1.15}75%{scale:.95}}
+  @keyframes droop{0%{translate:0 -24px;opacity:0}45%{rotate:-4deg}70%{rotate:2deg}}
+  @keyframes halo{50%{box-shadow:0 0 0 3px var(--card),0 0 0 10px color-mix(in srgb,var(--acc) 40%,transparent)}}
+  @keyframes toastIn{from{translate:0 30px;opacity:0}}
+  /* each new phase slides its stage in, top to bottom */
+  .enter>*{animation:rise .45s cubic-bezier(.2,1,.4,1) both}
+  .enter>:nth-child(2){animation-delay:.06s}.enter>:nth-child(3){animation-delay:.12s}.enter>:nth-child(4){animation-delay:.18s}.enter>:nth-child(n+5){animation-delay:.24s}
+  /* the face-down deck breathes while it waits; the guesser's five cards are dealt in */
+  .mystery.back{animation:float 4.5s ease-in-out infinite}
+  .deal .num{animation:deal .5s cubic-bezier(.2,1.2,.4,1) both;animation-delay:calc(var(--i,0) * 70ms)}
+  /* clue cards land one after another, and lift a little under the pointer */
+  .clue.pop{animation-delay:calc(var(--i,0) * 70ms)}
+  .clues .clue:not(.blank){transition:translate .15s}.clues .clue:not(.blank):hover{translate:0 -5px}
+  .clue.blank{animation:breathe 1.8s ease-in-out infinite;animation-delay:calc(var(--i,0) * -.35s)}
+  /* round tracker, players and score */
+  .steps li.now i{animation:beat 1.4s ease-in-out infinite}
+  .pl li.on .av{animation:halo 2s ease-in-out infinite}
+  .score.bump{display:inline-block;animation:bump .6s cubic-bezier(.3,1.5,.6,1)}
+  .verdict.bounce{animation:bounce .6s cubic-bezier(.3,1.4,.6,1) both}
+  .verdict.droop{animation:droop .7s ease-out both}
+  .stagger>li{animation:rise .4s both;animation-delay:calc(var(--i,0) * 50ms + .3s)}
+  /* robots blink, the logo's outer ring turns */
+  .av.bot .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
+  .logo .spin{transform-box:fill-box;transform-origin:center;animation:spin 16s linear infinite}
+  .logo:hover .ring{transform-box:fill-box;transform-origin:center;animation:ping .5s}
+  .toast:not([hidden]){animation:toastIn .35s cubic-bezier(.2,1.3,.4,1)}
+  /* home: the demo table drifts, and its dupes get stamped */
+  .hero>div:first-child>*{animation:rise .5s cubic-bezier(.2,1,.4,1) both}
+  .hero>div:first-child>:nth-child(2){animation-delay:.08s}.hero>div:first-child>:nth-child(n+3){animation-delay:.16s}
+  .fan>.clue,.fan>.mystery{animation:bob 5s ease-in-out infinite}
+  .fan>:nth-child(2){animation-delay:-1.3s}.fan>:nth-child(3){animation-delay:-2.6s}.fan>:nth-child(4){animation-delay:-3.8s}
+  .fan .stamp{animation:thunk .4s cubic-bezier(.2,1.4,.5,1) .7s both}.fan>:nth-child(4) .stamp{animation-delay:1.1s}
+  .way{animation:rise .5s cubic-bezier(.2,1,.4,1) both;animation-delay:calc(var(--i,0) * 90ms + .25s)}
+}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
+/* sound settings */
+.btn.icon{padding:8px 11px;display:inline-grid;place-items:center}
+.sndp{position:fixed;top:72px;right:max(4vw,16px);z-index:20;width:min(360px,calc(100vw - 32px));display:grid;gap:12px}
+.sndp[hidden]{display:none}
+.sndp h2{font-size:22px}
+.sndp .grp{display:grid;gap:8px;padding-top:10px;border-top:1.5px dashed color-mix(in srgb,var(--line) 30%,transparent)}
+.sndp .sw{display:flex;align-items:center;gap:10px;font-weight:700;min-height:32px;cursor:pointer}
+.sndp input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0}
+.sndp input[type=range]{width:100%;accent-color:var(--acc);min-height:28px}
+.sndp input:disabled{opacity:.4}
+.tracks{display:flex;flex-wrap:wrap;gap:8px}
+.trk{min-height:36px;padding:4px 12px;border:2px solid var(--line);border-radius:99px;background:var(--card);font-weight:700;font-size:14px;cursor:pointer}
+.trk[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+.trk:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.sndp:not([hidden]){animation:rise .25s cubic-bezier(.2,1,.4,1) both}}
+/* phones: the header keeps to one row (icon buttons, no wordmark at a table), the round tracker names only the
+   current step, the card is shorter, and the practice coach drops below the round so the clue box stays in view */
+@media(max-width:600px){header,#hdr{gap:8px}header{padding:10px 16px}header .hbtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  header .hbtn{padding:9px 11px}header .hbtn.armed span{position:static;width:auto;height:auto;clip-path:none}header:has(.chip) .logo span{display:none}.chip{padding:4px 9px;font-size:13px}
+  .steps{flex-wrap:nowrap}.steps li:not(.now) span{display:none}.steps li:not(.now){padding:3px}
+  .mystery:not(.slim){aspect-ratio:2/1;padding:16px}.stage>.coach{order:9}
+  .clue .t{font-size:22px}.clue .t.long{font-size:17px}.clue .t.xl{font-size:14px}}
+@media(max-width:600px){.num{width:56px;height:78px;font-size:24px}.clues{grid-template-columns:repeat(2,minmax(0,1fr))}.fan{height:270px}.fan .clue{width:140px}.fan .mystery{width:200px}.coach{padding-left:20px}.coach .av{display:none}.logo{font-size:23px}}
+</style>
+</head>
+<body>
+<header><div id="hdr" class="row" style="flex:1"><a class="logo" href="#">No Dupes</a></div><claude-people></claude-people><claude-share></claude-share></header>
+<main id="app"><div class="load">Setting up the table…</div></main>
+<div id="toast" class="toast" hidden></div>
+<div id="sr" class="vh" role="status" aria-live="polite"></div>
+<div id="sndp" class="panel sndp" role="dialog" aria-label="Sound and music" hidden>
+  <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2>Sound</h2><button class="x" data-a="sound" aria-label="Close sound settings">×</button></div>
+  <div class="grp"><label class="sw"><input type="checkbox" id="fxOn"> Sound effects</label>
+    <input type="range" id="fxVol" min="0" max="100" step="1" aria-label="Sound effects volume"></div>
+  <div class="grp"><label class="sw"><input type="checkbox" id="muOn"> Music</label>
+    <input type="range" id="muVol" min="0" max="100" step="1" aria-label="Music volume">
+    <div class="tracks" id="trks" role="group" aria-label="Choose the music"></div>
+    <p class="note" id="trkNote" style="margin:0"></p></div>
+  <p class="note" style="margin:0">Only you hear these settings. They’re saved in this browser.</p>
+</div>
+<script src="words.js?v=2"></script>
+<script src="phrases.js?v=1"></script>
+<script src="topics.js?v=1"></script>
+<script>
+{
+// Link people open; filled in after publishing so invites carry the real address.
+const ARTIFACT_URL = "https://claude.ai/artifact/9QFr5c7cYcdqq6KGTdKY6g";
+// Word decks come from words.js, one per level. Only the words are used; the sample clues beside them are not.
+const LEVELS = { easy: { name: 'Easy', blurb: 'Everyday things anyone knows' }, medium: { name: 'Medium', blurb: 'Trickier things, places, jobs and events' }, hard: { name: 'Hard', blurb: 'Abstract ideas and rarer words' } };
+const parseDeck = t => Object.fromEntries(String(t || '').trim().split(/\s+/).filter(Boolean).map(e => { const [w, c = ''] = e.split(':'); return [w, c.split(',').filter(Boolean)]; }));
+const DECKS = Object.fromEntries(Object.keys(LEVELS).map(k => [k, parseDeck(window.NODUPES_DECKS?.[k])]));
+const DICT = Object.assign({}, ...Object.values(DECKS));
+// Phrase decks come from phrases.js: one phrase per line, then a colon and sample clues, which are not used.
+const parsePhrases = t => Object.fromEntries(String(t || '').split('\n').map(l => l.trim()).filter(l => l.includes(':'))
+  .map(l => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).split(',').map(s => s.trim()).filter(Boolean)]; }).filter(([p]) => p));
+const PDECKS = Object.fromEntries(Object.keys(LEVELS).map(k => [k, parsePhrases(window.NODUPES_PHRASES?.[k])]));
+const PDICT = Object.assign({}, ...Object.values(PDECKS));
+// A missing or short phrases.js only turns the phrase modes off; the word modes still work.
+const phrasesReady = Object.values(PDECKS).every(d => Object.keys(d).length >= 100);
+// Topic decks come from topics.js, for Parameter Sniffing: one topic per line, a colon, then its 16 words.
+const parseTopics = t => Object.fromEntries(String(t || '').split('\n').map(l => l.trim()).filter(l => l.includes(':'))
+  .map(l => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).split(',').map(s => s.trim()).filter(Boolean)]; }).filter(([k, v]) => k && v.length === 16));
+const TDECKS = Object.fromEntries(Object.keys(LEVELS).map(k => [k, parseTopics(window.NODUPES_TOPICS?.[k])]));
+// A missing or short topics.js only turns Parameter Sniffing off.
+const topicsReady = Object.values(TDECKS).every(d => Object.keys(d).length >= 10);
+// The leader picks a mode on the table's first screen. `short` is the line on the mode's tile and in the room setup;
+// `detail` is what the tile shows when opened; `blurb` describes the mode on the start page.
+const MODES = {
+  classic: { name: 'Classic', short: 'Guess a secret word from one-word clues.',
+    blurb: 'One of you guesses a secret word from everyone else’s one-word clues. Matching clues cancel each other out, so say something nobody else will.',
+    detail: ['The guesser picks a card without seeing it, and everyone else writes a one-word clue for its word.', 'Matching clues, and other forms of the same word, cancel each other out.', 'The guesser sees the clues that are left and gets one guess.', 'Best for a first game, and for any group.'] },
+  phrases: { name: 'Phrases', phrases: true, short: 'Guess a phrase of up to five words.',
+    blurb: 'The secret is a phrase of up to five words, like <i>piece of cake</i>, and clues can be up to three words. Share a single word with another clue and both are out.',
+    detail: ['The secret is a phrase of up to five words, like <i>piece of cake</i> or <i>hot air balloon</i>.', 'Clues can be up to three words, but any word shared with another clue cancels both, and no word from the phrase is allowed.', 'A guess counts if it has the phrase’s words. Capitals, <i>a</i>, <i>an</i>, <i>the</i> and plurals don’t matter.', 'A harder, wordier game for groups who know Classic.'] },
+  sniff: { name: 'Parameter Sniffing', sniff: true, short: 'One of you didn’t get the word. Sniff them out.',
+    blurb: 'Everyone gets the secret word except one player, the sniffer. Take turns giving one-word clues, talk it over, then vote. Catch the sniffer before they work out the word.',
+    detail: ['Everyone sees a topic and its 16 words. All but one of you also get the secret word, the parameter.', 'The one who didn’t is the sniffer: they read everyone else’s clues and try to blend in.', 'Take turns giving a one-word clue that proves you know the word without giving it away, then talk it over and vote.', 'Catch the sniffer and the team scores, unless they can name the word. Points add up over the rounds.'] } };
+const MODE_READY = { classic: true, phrases: phrasesReady, sniff: topicsReady };
+// Tables set to the saboteur modes this game used to have now play Parameter Sniffing.
+const modeKey = t => { const k = ['saboteur', 'phrasesSab'].includes(t?.mode) ? 'sniff' : String(t?.mode); return Object.hasOwn(MODES, k) && MODE_READY[k] ? k : 'classic'; };
+const modeOf = t => MODES[modeKey(t)];
+const isPhrases = () => !!modeOf(T).phrases;
+const isSniff = () => !!modeOf(T).sniff;
+const deckSet = t => modeOf(t).phrases ? PDECKS : DECKS;
+const noun = () => isPhrases() ? 'phrase' : 'word';
+const DEFAULT_LEVEL = 'medium';
+const levelOf = t => Object.hasOwn(LEVELS, String(t?.level)) ? t.level : DEFAULT_LEVEL;
+// Table fields come from other players through the server: only ever use a known deck size or round count.
+const DECK_SIZES = [8, 13, 20], DEFAULT_CARDS = 13;
+const cardsOf = t => DECK_SIZES.includes(t?.cards) ? t.cards : DEFAULT_CARDS;
+const ROUND_COUNTS = [5, 8, 10];
+const roundsOf = t => ROUND_COUNTS.includes(t?.rounds) ? t.rounds : 5;
+// A game needs this many seated players. With fewer, a round in progress pauses until more sit down.
+const MIN_PLAYERS = 3;
+const ROUND_PHASES = ['pick', 'clues', 'review', 'guess', 'sclues', 'discuss', 'svote', 'sguess'];
+const tooFew = () => members.length < MIN_PLAYERS;
+// Parameter Sniffing needs enough people for the sniffer to hide among, and gives the table time to talk.
+const SNIFF_MIN = 4, DISCUSS_MS = 90e3;
+const sniffReady = () => members.length >= SNIFF_MIN;
+// Who the sniffer is, and which word is the parameter, travel through the shared table scrambled so they can't be
+// read at a glance, tied to the round they belong to. Like the mystery word, they can still be dug out by someone
+// determined: nothing on the table is truly secret.
+const seal = (v, key) => btoa(`${key}|${v}`.split('').reverse().join(''));
+const unseal = (s, key) => { try { const t = atob(s).split('').reverse().join(''), i = t.indexOf('|'); return t.slice(0, i) === String(key) ? t.slice(i + 1) : null; } catch { return null; } };
+
+const $ = s => document.querySelector(s);
+const app = $('#app'), hdr = $('#hdr');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => { let t = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  if (t.length > 4 && /(x|z|ch|sh|ss)es$/.test(t)) return t.slice(0, -2); // boxes, glasses, wishes
+  if (t.length > 4 && t.endsWith('ies')) return t.slice(0, -3) + 'y';      // berries
+  if (t.length > 3 && t.endsWith('s') && !t.endsWith('ss')) t = t.slice(0, -1); return t; };
+// Clue matching also treats other forms of one word as a dupe; a guess allows only plurals.
+// Irregular forms map to their base. Forms that are everyday words in their own right (saw, rose, left, felt) are left out.
+const pairs = t => t.trim().split(/\s+/).flatMap(e => { const [b, fs] = e.split(':'); return fs.split(',').map(f => [f, b]); });
+const IRREGULAR_VERBS = `go:went,gone,goes,going do:did,done,does,doing have:had,has eat:ate,eaten run:ran see:seen
+  come:came become:became give:gave,given take:took,taken shake:shook,shaken wake:woke,woken freeze:froze,frozen choose:chose,chosen
+  drive:drove,driven write:wrote,written ride:rode,ridden rise:risen speak:spoke,spoken break:broke,broken wear:wore,worn swear:swore,sworn
+  tear:tore,torn throw:threw,thrown draw:drew,drawn grow:grew,grown know:knew,known blow:blew,blown fly:flew,flown show:shown sew:sewn
+  begin:began,begun drink:drank,drunk ring:rang sing:sang,sung sink:sank,sunk shrink:shrank,shrunk stink:stank,stunk swim:swam,swum
+  spring:sprang,sprung hide:hid,hidden bite:bitten forget:forgot,forgotten get:got,gotten fall:fallen beat:beaten forgive:forgave,forgiven
+  spin:spun win:won stick:stuck strike:struck hang:hung swing:swung sting:stung cling:clung dig:dug light:lit flee:fled bleed:bled
+  breed:bred lead:led speed:sped slide:slid shoot:shot sit:sat meet:met make:made hold:held sell:sold tell:told send:sent spend:spent
+  lend:lent bend:bent build:built keep:kept sleep:slept sweep:swept weep:wept creep:crept kneel:knelt mean:meant deal:dealt pay:paid
+  say:said hear:heard stand:stood understand:understood teach:taught think:thought bring:brought buy:bought catch:caught fight:fought
+  seek:sought find:found feed:fed die:died,dying lie:lying tie:tied,tying use:used,using good:better,best bad:worse,worst`;
+const IRREGULAR_PLURALS = `mouse:mice louse:lice man:men woman:women child:children person:people foot:feet tooth:teeth goose:geese
+  ox:oxen cactus:cacti fungus:fungi knife:knives wife:wives life:lives leaf:leaves loaf:loaves wolf:wolves half:halves calf:calves
+  shelf:shelves thief:thieves elf:elves scarf:scarves`;
+const PLURAL_OF = Object.fromEntries(pairs(IRREGULAR_PLURALS));
+const FORM_OF = Object.fromEntries([...pairs(IRREGULAR_VERBS), ...pairs(IRREGULAR_PLURALS)]);
+// Words that only look like a word plus an ending: corner is not corn + er.
+const NOT_FORMS = new Set(`corner mother brother flower tower shower letter number butter hammer summer liver cover ladder matter dinner
+  banner manner copper pepper master poster shoulder after offer sober proper career rubber bitter gutter spanner temper early belly
+  bully jelly apply reply tally dolly gully silly billy wicked rugged evening forest digest earnest`.split(/\s+/));
+const ENDINGS = ['ing', 'est', 'ed', 'er', 'ly'];
+const plainOf = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]/g, '');
+// Matching keys, not real words: run, runs, running, ran and runner all give "run". Up to two endings come off, so
+// answered -> answer -> answ matches answer. A removed ending may have taken a silent e with it, so baking gives both
+// "bak" and "bake" and meets bake; a word that had no ending keeps its e, so huge never meets hug.
+function stems(s) {
+  const p = plainOf(s);
+  let t = norm(FORM_OF[p] || p), cut = false, doubled = false;
+  for (let i = 0; i < 2 && !NOT_FORMS.has(t); i++) {
+    const e = ENDINGS.find(e => t.endsWith(e) && t.length - e.length >= 3);
+    if (!e) break;
+    t = t.slice(0, -e.length); cut = true;
+  }
+  if (/([b-df-hj-np-tv-z])\1$/.test(t)) { t = t.slice(0, -1); doubled = true; } // running -> runn -> run; fall keeps step with falling
+  const keys = [t];
+  if (cut && !doubled && !t.endsWith('e')) keys.push(t + 'e');                   // baking -> bak, bake
+  if (p.endsWith('oes') && t.length > 3 && t.endsWith('oe')) keys.push(t.slice(0, -1)); // potatoes -> potatoe, potato
+  return keys.map(k => k.replace(/y$/, 'i'));                                     // happy, happier, happily
+}
+// Two words are one word in different forms when any of their keys meet.
+const meet = (a, b) => a.some(k => b.includes(k));
+function sameForms(a, b) { return meet(stems(a), stems(b)); }
+// A word guess is right if it is the word or a plural of it: cakes, cookies, mazes, knives and mice all count.
+const sameWord = (g, w) => { const n = norm(g), base = PLURAL_OF[plainOf(g)];
+  return [w, w + 's', w + 'es'].some(x => norm(x) === n) || (!!base && norm(base) === norm(w)); };
+// Phrases: little words don't count when clues are compared, so "the cake" and "a cake" share only "cake", and
+// "not moving" and "not fun" share nothing.
+const STOP = new Set(`a an the of and or but to in on at for with by from up down out off over is are was were be been being am
+  do does did have has had can could will would shall should may might must not no nor so too very just really quite also
+  i me my mine we us our ours you your yours he him his she her hers it its they them their theirs this that these those
+  what which who whom whose when where why how there here than then some any all each every more most less much many`.split(/\s+/));
+const wordsOf = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+const keyWords = s => wordsOf(s).filter(w => !STOP.has(w));
+// A phrase guess is right if it has the phrase's words, ignoring capitals, punctuation, a/an/the, "is" and plurals,
+// so "the ball is in your court" matches "ball's in your court" and "devils advocate" matches "devil's advocate".
+const phraseKey = s => wordsOf(String(s || '').replace(/['’]s\b/gi, '')).filter(w => !['a', 'an', 'the', 'is'].includes(w)).map(norm).join(' ');
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const PAL = ['#ff8a65','#7ed6a5','#8fb3ff','#f6a6ff','#ffe066','#7be0e0','#ffb86b','#c3a6ff'];
+const hue = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; };
+
+let db = null, user = null, room = null, me = null, canWrite = true, mode = 'loading';
+let code = null, T = null, members = [], clues = [], names = {}, unsubs = [], busy = false, err = '', stale = false, tableLoaded = false;
+
+/* ---------- local stand-in for testing on localhost (never used on claude.ai) ---------- */
+function mockClaude() {
+  const K = 'nodupes-mock-db', UK = 'nodupes-mock-users';
+  const rd = k => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch { return {}; } };
+  let S = rd(K); const subs = new Set();
+  const fire = () => subs.forEach(f => setTimeout(f, 0));
+  const save = () => { localStorage.setItem(K, JSON.stringify(S)); fire(); };
+  addEventListener('storage', e => { if (e.key === K) { S = rd(K); fire(); } });
+  const meta = { fromCache: false, hasPendingWrites: false };
+  const sd = p => { const d = S[p]; return { id: p.split('/').pop(), exists: !!d, data: () => d && JSON.parse(JSON.stringify(d)), metadata: meta }; };
+  const sc = p => { const n = p.split('/').length + 1; const docs = Object.keys(S).filter(k => k.startsWith(p + '/') && k.split('/').length === n).sort().map(sd); return { docs, size: docs.length, empty: !docs.length, metadata: meta }; };
+  const sub = (f) => { subs.add(f); f(); return () => subs.delete(f); };
+  const dref = p => ({ id: p.split('/').pop(), path: p, get: async () => sd(p),
+    set: async d => { S[p] = JSON.parse(JSON.stringify(d)); save(); },
+    update: async d => { if (!S[p]) throw { code: 'invalid_argument' }; S[p] = { ...S[p], ...JSON.parse(JSON.stringify(d)) }; save(); },
+    delete: async () => { delete S[p]; save(); }, onSnapshot: n => sub(() => n(sd(p))), collection: c => cref(p + '/' + c) });
+  const cref = p => ({ path: p, doc: id => dref(p + '/' + (id || Math.random().toString(36).slice(2))), get: async () => sc(p), onSnapshot: n => sub(() => n(sc(p))) });
+  const nm = new URLSearchParams(location.search).get('as') || 'Tester';
+  const id = 'u-' + nm.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const us = rd(UK); us[id] = nm; localStorage.setItem(UK, JSON.stringify(us));
+  const U = { id: async () => id, can: async () => true, profiles: async ids => { const u = rd(UK); return Object.fromEntries(ids.map(i => [i, { name: u[i] || '' }])); } };
+  return { use: async n => ({ db: { doc: dref, collection: cref }, user: U }[n] || null) };
+}
+
+/* ---------- self-hosted: talks to server.js over HTTP, with live updates over Server-Sent Events ---------- */
+let SERVER = null; // set when the page is served by the No Dupes server
+const ME_KEY = 'nodupes-player', NAME_KEY = 'nodupes-name';
+function serverBackend(info) {
+  const S = {}, subs = new Map(), streams = new Map(), loaded = new Set();
+  const meta = { fromCache: false, hasPendingWrites: false };
+  const tc = p => p.split('/')[1];
+  const clone = d => d == null ? d : JSON.parse(JSON.stringify(d));
+  const sd = p => ({ id: p.split('/').pop(), exists: p in S, data: () => clone(S[p]), metadata: meta });
+  const docOf = (p, exists, d) => ({ id: p.split('/').pop(), exists, data: () => clone(d), metadata: meta });
+  const sc = p => { const n = p.split('/').length + 1; const docs = Object.keys(S).filter(k => k.startsWith(p + '/') && k.split('/').length === n).sort().map(sd); return { docs, size: docs.length, empty: !docs.length, metadata: meta }; };
+  // Each listener runs on its own, so one that fails can't stop the rest from hearing about the change.
+  const load = (c, all) => { for (const k of Object.keys(S)) if (tc(k) === c) delete S[k]; Object.assign(S, all || {}); loaded.add(c);
+    (subs.get(c) || []).forEach(f => { try { f(); } catch (e) { console.error(e); } }); };
+  const api = async (url, body) => {
+    let r;
+    try { r = await fetch(url, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch { throw { code: 'unavailable' }; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw { code: j.code || 'unavailable', status: r.status };
+    return j;
+  };
+  const watch = (c, f) => {
+    if (!subs.has(c)) subs.set(c, new Set());
+    subs.get(c).add(f);
+    let st = streams.get(c);
+    if (!st) {
+      const es = new EventSource('api/events?code=' + encodeURIComponent(c));
+      st = { es, n: 0 }; streams.set(c, st);
+      es.onmessage = e => { try { load(c, JSON.parse(e.data).docs); } catch {} };
+    }
+    st.n++;
+    if (loaded.has(c)) f();
+    return () => { subs.get(c)?.delete(f); if (--st.n <= 0) { st.es.close(); streams.delete(c); loaded.delete(c); } };
+  };
+  const write = async (op, p, data) => { const j = await api('api/write', { op, path: p, data }); load(tc(p), j.docs); };
+  const dref = p => ({ id: p.split('/').pop(), path: p,
+    get: async () => { const j = await api('api/doc?path=' + encodeURIComponent(p)); return docOf(p, j.exists, j.data); },
+    set: d => write('set', p, d), update: d => write('update', p, d), delete: () => write('delete', p),
+    onSnapshot: n => watch(tc(p), () => n(sd(p))), collection: c => cref(p + '/' + c) });
+  const cref = p => ({ path: p, doc: id => dref(p + '/' + (id || Math.random().toString(36).slice(2))),
+    get: async () => { const j = await api('api/col?path=' + encodeURIComponent(p)); const docs = (j.docs || []).map(d => docOf(p + '/' + d.id, true, d.data)); return { docs, size: docs.length, empty: !docs.length, metadata: meta }; },
+    onSnapshot: n => watch(tc(p), () => n(sc(p))) });
+  // Who you are: a random id kept in this browser. ?as=Name gives each tab its own player for testing.
+  const as = new URLSearchParams(location.search).get('as');
+  let id = as ? 'u-' + as.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30) : localStorage.getItem(ME_KEY);
+  if (!id) { id = 'u-' + (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/gi, '').slice(0, 24); localStorage.setItem(ME_KEY, id); }
+  const U = { id: async () => id, can: async () => true,
+    profiles: async ids => api('api/users?ids=' + encodeURIComponent(ids.join(','))) };
+  SERVER = {
+    name: () => as || localStorage.getItem(NAME_KEY) || '',
+    async setName(n) { if (!as) localStorage.setItem(NAME_KEY, n); await api('api/users', { id, name: n }); },
+  };
+  return { use: async n => ({ db: { doc: dref, collection: cref }, user: U }[n] || null) };
+}
+async function findServer() {
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch('api/health', { cache: 'no-store', signal: ctl.signal }); clearTimeout(t);
+    const j = r.ok ? await r.json() : null;
+    return j?.ok ? j : null;
+  } catch { return null; }
+}
+
+/* ---------- derived game state ---------- */
+const roundKey = r => `${T.game}-${r}`;
+// Table fields come from other players' pages: anything of the wrong shape is reset, so one bad write can't stop
+// every page from drawing the table.
+function cleanTable(t) {
+  const list = v => Array.isArray(v) ? v : [], obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const str = v => typeof v === 'string' ? v : null, strs = v => list(v).filter(x => typeof x === 'string');
+  if (!obj(t)) return null;
+  return { ...t, phase: str(t.phase) || 'lobby', game: Number.isFinite(t.game) ? t.game : 0, skip: Number.isFinite(t.skip) ? t.skip : 0,
+    order: strs(t.order), deck: strs(t.deck), pdeck: strs(t.pdeck), seen: strs(t.seen), shown: strs(t.shown), grid: strs(t.grid),
+    history: list(t.history).filter(obj).map(h => ({ ...h, clues: list(h.clues).filter(obj), votes: obj(h.votes) ? h.votes : {}, points: obj(h.points) ? h.points : {} })),
+    word: str(t.word), guess: str(t.guess) || '', topic: str(t.topic), sn: str(t.sn), sx: str(t.sx),
+    first: Number.isFinite(t.first) ? t.first : 0, deal: Number.isFinite(t.deal) ? t.deal : 0, votes: obj(t.votes) ? t.votes : {} };
+}
+function derive() {
+  const N = cardsOf(T), hist = T.history || [], track = Array(N).fill('');
+  let used = 0;
+  for (const h of hist) {
+    if (h.practice) continue; // practice rounds never touch the deck
+    if (used >= N) break;
+    track[used++] = h.outcome === 'correct' ? 'won' : 'lost';
+    if (h.outcome === 'wrong') {
+      if (used < N) track[used++] = 'lost';
+      else { const i = track.lastIndexOf('won'); if (i >= 0) track[i] = 'lost'; }
+    }
+  }
+  const order = (T.order || []).filter(Boolean), r = hist.length;
+  // On the result screen the round just played is the last history entry.
+  const gr = T.phase === 'result' ? r - 1 : r;
+  const guesser = T.phase === 'result' && hist.length ? hist[hist.length - 1].by : order.length ? order[(gr + (T.skip || 0)) % order.length] : null;
+  // Someone who took a seat mid-round (`wait`) only joins in from the next round, unless nobody else is left to
+  // write clues: then they write this round's, so a round whose clue-givers all left can still finish.
+  const able = members.filter(m => m.id !== guesser);
+  const settled = able.filter(m => m.wait !== roundKey(r));
+  const givers = (settled.length ? settled : able).map(m => m.id);
+  const cur = clues.filter(c => c.game === T.game && c.round === r);
+  return { N, used, track, score: track.filter(x => x === 'won').length, order, r, guesser, givers, cur, card: used };
+}
+// The automatic check, then anyone's Strike it / Keep it on top. A strike or keep lives on the clue itself (`ov`),
+// so two people striking different clues at once can't overwrite each other.
+function judged(d) {
+  return (isPhrases() ? autoPhrases(d) : autoWords(d)).map(c => ({ ...c, cancel: typeof c.ov === 'boolean' ? c.ov : c.auto }));
+}
+function autoWords(d) {
+  const w = norm(T.word), wk = T.word ? stems(T.word) : [], list = d.cur.map(c => ({ ...c, n: norm(c.text), k: stems(c.text) }));
+  return list.map(c => {
+    const dup = list.some(o => o !== c && o.n === c.n), form = !dup && list.some(o => o !== c && meet(o.k, c.k));
+    const close = !!w && (c.n === w || (w.length >= 4 && c.n.includes(w)) || (c.n.length >= 4 && w.includes(c.n)));
+    const wform = wk.length > 0 && !close && meet(c.k, wk);
+    return { ...c, auto: dup || form || close || wform, why: dup ? 'Matched another clue' : form ? 'Same word in another form' : close ? 'Too close to the mystery word' : wform ? 'A form of the mystery word' : '' };
+  });
+}
+// Phrase clues are dupes if they share any key word in any form, and are too close if they use a word of the phrase.
+// A clue made only of little words ("up" for wake up early) is checked against every word of the phrase.
+function autoPhrases(d) {
+  const pw = keyWords(T.word), pk = pw.flatMap(stems), pall = wordsOf(T.word).filter(x => !['a', 'an', 'the'].includes(x)).flatMap(stems);
+  const list = d.cur.map(c => { const w = keyWords(c.text); return { ...c, w, k: w.flatMap(stems), n: phraseKey(c.text) }; });
+  const near = (a, b) => (b.length >= 4 && a.includes(b)) || (a.length >= 4 && b.includes(a));
+  return list.map(c => {
+    const dup = list.some(o => o !== c && o.n === c.n), share = !dup && list.some(o => o !== c && meet(o.k, c.k));
+    const close = c.w.length ? meet(c.k, pk) || c.w.some(a => pw.some(b => near(a, b))) : meet(wordsOf(c.text).flatMap(stems), pall);
+    return { ...c, auto: dup || share || close, why: dup ? 'Matched another clue' : share ? 'Shares a word with another clue' : close ? 'Uses a word from the phrase' : '' };
+  });
+}
+// "Close enough" votes on the round just played. Voters are the people seated for that round other than
+// the guesser; more than half of them turns a wrong guess into a win.
+function closeVotes() {
+  const hist = T.history || [], h = hist[hist.length - 1];
+  if (!h) return null;
+  const played = roundKey(hist.length - 1), key = `${T.game}-${hist.length}-${h.vg || 0}`;
+  const voters = members.filter(m => m.id !== h.by && m.wait !== played).map(m => m.id);
+  const yes = members.filter(m => voters.includes(m.id) && m.close === key).map(m => m.id);
+  return { h, key, voters, yes, need: Math.floor(voters.length / 2) + 1, mine: yes.includes(me), canVote: voters.includes(me) };
+}
+/* ---------- Parameter Sniffing: a round's state, worked out from the table ---------- */
+// Each deal is keyed by game, round and redeal, so a value sealed for an earlier deal never matches this one.
+const dealKey = () => `${T.game}.${T.history.length}.${T.deal}`;
+function sround() {
+  const key = dealKey(), r = T.history.length, sniffer = unseal(T.sn, key), secret = Number(unseal(T.sx, key));
+  // Turns run round everyone dealt in, from the round's random first player, skipping anyone who has left.
+  const f = T.order.length ? T.first % T.order.length : 0, order = [...T.order.slice(f), ...T.order.slice(0, f)];
+  const seated = new Set(members.map(m => m.id)), turns = order.filter(id => seated.has(id));
+  const cur = clues.filter(c => c.game === T.game && c.round === r && c.deal === T.deal).sort((a, b) => (a.i ?? 0) - (b.i ?? 0));
+  const said = new Set(cur.map(c => c.by)), next = turns.find(id => !said.has(id)) || null;
+  return { key, r, sniffer, secret, word: Number.isInteger(secret) ? T.grid[secret] ?? null : null, order, turns, cur, next,
+    done: turns.length > 0 && !next, mine: sniffer === me };
+}
+// This deal's votes, voter -> suspect, read from the seats of people still seated, as close-enough votes are.
+function sniffVotes() {
+  const pre = dealKey() + ':';
+  return Object.fromEntries(members.filter(m => String(m.sv || '').startsWith(pre)).map(m => [m.id, String(m.sv).slice(pre.length)]));
+}
+// Points so far: each real round's points, added up.
+function sniffScores() {
+  const pts = {};
+  for (const h of T.history) if (!h.practice) for (const [id, v] of Object.entries(h.points)) pts[id] = (pts[id] || 0) + (Number(v) || 0);
+  return pts;
+}
+const nm = id => id === me ? 'You' : (names[id] || 'Someone');
+const nmLower = id => id === me ? 'you' : (names[id] || 'someone');
+async function resolveNames(ids) {
+  const miss = ids.filter(i => i && i !== me && !names[i]);
+  if (!miss.length || !user?.profiles) return;
+  try { const ps = await user.profiles(miss); let ch = false; for (const i of miss) { const n = ps?.[i]?.name || ''; if (n) { names[i] = n; ch = true; } } if (ch) render(); } catch {}
+}
+
+/* ---------- data wiring ---------- */
+const tref = () => db.doc('tables/' + code);
+const mref = id => db.doc('tables/' + code + '/members/' + id);
+function poke() { try { room?.emit('poke', { c: code, t: Date.now() }); } catch {} }
+function onTable(s) {
+  const was = T; tableLoaded = true; stale = false; T = s.exists ? cleanTable(s.data()) : null;
+  // A swapped card changes the word under someone who may be typing a clue for the old one: tell them.
+  if (was && T && was.phase === 'clues' && T.phase === 'clues' && was.game === T.game && was.history.length === T.history.length
+    && was.word && T.word && was.word !== T.word && derive().givers.includes(me)) toast(`The ${noun()} was swapped. Write your clue for the new one.`);
+  if (was && T && isSniff() && was.game === T.game && was.history.length === T.history.length && was.deal !== T.deal) toast('Someone left mid-round, so the round has been dealt again.');
+  render();
+}
+// The game is people only: a seat marked as a bot is ignored, and the leader's page removes it.
+function onMembers(s) {
+  const all = s.docs.map(d => ({ id: d.id, ...d.data() }));
+  members = all.filter(m => !m.bot).sort((a, b) => (a.joined || 0) - (b.joined || 0));
+  noteBeats();
+  if (isLeader()) for (const m of all) if (m.bot) mref(m.id).delete().catch(() => {});
+  resolveNames(members.map(m => m.id)); render();
+}
+function onClues(s) { clues = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => typeof c.text === 'string'); resolveNames(clues.map(c => c.by)); render(); }
+async function refresh() {
+  if (!code || !db) return;
+  try { const [a, b, c] = await Promise.all([tref().get(), db.collection('tables/' + code + '/members').get(), db.collection('tables/' + code + '/clues').get()]);
+    onTable(a); onMembers(b); onClues(c); } catch {}
+}
+function route() {
+  if (mode === 'name' || mode === 'nodb' || mode === 'nowords') return render();
+  const m =/^#table-([A-Z0-9]{4,8})$/i.exec(location.hash);
+  const next = m ? m[1].toUpperCase() : null;
+  if (next === code && mode !== 'loading') return render();
+  unsubs.forEach(u => u()); unsubs = []; code = next; T = null; members = []; clues = []; tableLoaded = false; err = '';
+  mode = code ? 'table' : 'home';
+  if (code) {
+    const fail = e => { err = e?.code === 'revoked' ? 'This page lost its connection to the game data.' : 'Couldn’t reach the game data. Check your connection.'; render(); };
+    unsubs.push(tref().onSnapshot(onTable, fail));
+    unsubs.push(db.collection('tables/' + code + '/members').onSnapshot(onMembers, fail));
+    unsubs.push(db.collection('tables/' + code + '/clues').onSnapshot(onClues, fail));
+    const want = code; setTimeout(() => { if (code === want && !tableLoaded) { stale = true; render(); } }, 10000);
+  }
+  render();
+}
+async function act(fn) {
+  if (busy) return; busy = true; err = ''; render();
+  try { await fn(); poke(); }
+  catch (e) { console.error(e); err = e?.code === 'invalid_argument' && !T ? 'You can view this game but not play. Ask the owner to share it with you as a Contributor.' : 'That didn’t save. Give it another try.'; }
+  busy = false; render();
+}
+// Messages and new screens are also written to a polite live region, so screen readers announce them.
+const announce = t => { const el = $('#sr'); if (el) el.textContent = t; };
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; announce(t); clearTimeout(toast.h); toast.h = setTimeout(() => el.hidden = true, 2600); }
+
+/* ---------- sound: effects and music, all synthesized in the browser (no audio files) ---------- */
+// Per-viewer settings, kept in this browser. Both start on, at a low volume.
+const SND_KEY = 'nodupes-sound';
+const TRACKS = { quiz: 'Quiz Show', lounge: 'Commercial Break', think: 'Thinking Time', chip: '8-Bit Adventure', mill: 'Steel Mill' };
+const TRACK_NOTES = { quiz: 'Bright and bouncy, with a little swing.', lounge: 'A laid-back bossa nova for long games.', think: 'Soft and calm, for thinking.',
+  chip: 'A bouncy chiptune, like an old platform game.', mill: 'Heavy, grinding industrial metal.' };
+// Music starts off: on a call, every laptop starting a song at the first click is too much. Effects start on.
+const snd = { fx: true, fxVol: 40, music: false, muVol: 25, track: 'quiz' };
+try {
+  const s = JSON.parse(localStorage.getItem(SND_KEY) || '{}');
+  if (typeof s.fx === 'boolean') snd.fx = s.fx;
+  if (typeof s.music === 'boolean') snd.music = s.music;
+  for (const k of ['fxVol', 'muVol']) if (Number.isFinite(s[k])) snd[k] = Math.max(0, Math.min(100, s[k]));
+  if (Object.hasOwn(TRACKS, s.track)) snd.track = s.track;
+} catch {}
+const saveSnd = () => { try { localStorage.setItem(SND_KEY, JSON.stringify(snd)); } catch {} };
+
+// How to play starts open; once someone closes it, it stays closed for them across pages and visits.
+const RULES_KEY = 'nodupes-rules';
+let rulesOpen = true;
+try { rulesOpen = localStorage.getItem(RULES_KEY) !== 'closed'; } catch {}
+function noteRules(open) {
+  if (open === rulesOpen) return;
+  rulesOpen = open;
+  try { localStorage.setItem(RULES_KEY, open ? 'open' : 'closed'); } catch {}
+}
+
+let ac = null, fxOut = null, muOut = null, noise = null, song = null;
+const level = v => Math.pow(Math.max(0, Math.min(100, v)) / 100, 1.7);
+// Browsers only allow sound after the person has clicked or typed, so this is first called from a gesture.
+function audio() {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    try { ac = new AC(); } catch { return null; }
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 4; comp.connect(ac.destination);
+    fxOut = ac.createGain(); fxOut.connect(comp);
+    muOut = ac.createGain(); muOut.connect(comp);
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const ch = noise.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    applyVolumes();
+  }
+  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  return ac;
+}
+function applyVolumes() {
+  if (!ac) return;
+  const t = ac.currentTime;
+  fxOut.gain.setTargetAtTime(snd.fx ? level(snd.fxVol) : 0, t, .05);
+  muOut.gain.setTargetAtTime(snd.music ? level(snd.muVol) * .8 : 0, t, .15);
+}
+
+// Building blocks: a shaped oscillator and a filtered noise burst.
+const mtof = m => 440 * 2 ** ((m - 69) / 12);
+function tone(out, { f, t, type = 'sine', a = .005, d = .3, peak = .3, f2, glide, detune = 0, lp, vib }) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune;
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + (glide || d));
+  let node = o;
+  if (lp) { const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); node = fl; }
+  if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vib[0]; lg.gain.value = vib[1]; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + a + d + .1); }
+  node.connect(g); g.connect(out);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(1e-4, t + a + d);
+  o.start(t); o.stop(t + a + d + .05);
+}
+function hiss(out, { t, d = .05, peak = .2, type = 'highpass', f = 6000, f2, q = .7 }) {
+  const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noise; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t);
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d);
+  s.connect(fl); fl.connect(g); g.connect(out);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + .002); g.gain.exponentialRampToValueAtTime(1e-4, t + .002 + d);
+  s.start(t, Math.random() * .5); s.stop(t + d + .05);
+}
+const bell = (o, m, t, d = 1, v = 1) => { tone(o, { f: mtof(m), t, a: .003, d, peak: .12 * v }); tone(o, { f: mtof(m) * 2.76, t, a: .002, d: d * .3, peak: .03 * v }); };
+
+// Sound effects. Kept short and soft, since a long game plays them hundreds of times.
+const FX = {
+  tick: (o, t) => tone(o, { f: 1400, t, a: .002, d: .035, peak: .05 }),
+  deal: (o, t) => { for (let i = 0; i < 5; i++) hiss(o, { t: t + i * .07, d: .05, peak: .1, type: 'bandpass', f: 2600, q: 1.2 }); },
+  flip: (o, t) => hiss(o, { t, d: .22, peak: .09, type: 'bandpass', f: 700, f2: 4200, q: .9 }),
+  clue: n => (o, t) => { const m = [72, 74, 76, 79, 81, 84][n % 6]; tone(o, { f: mtof(m), t, a: .003, d: .35, peak: .12 }); tone(o, { f: mtof(m) * 4, t, a: .002, d: .06, peak: .025 }); },
+  stamp: (o, t) => { tone(o, { f: 150, f2: 55, glide: .14, t, a: .002, d: .16, peak: .28 }); hiss(o, { t, d: .08, peak: .14, type: 'lowpass', f: 900 }); },
+  reveal: (o, t) => { bell(o, 79, t, .9); bell(o, 84, t + .12, 1.1); },
+  turn: (o, t) => { bell(o, 84, t, .6, .8); bell(o, 79, t + .14, .9, .8); },
+  correct: (o, t) => { [72, 76, 79, 84].forEach((m, i) => bell(o, m, t + i * .09, i === 3 ? 1.4 : .6)); hiss(o, { t: t + .3, d: .5, peak: .025, f: 9000 }); },
+  wrong: (o, t) => { tone(o, { f: mtof(62), f2: mtof(60), t, type: 'triangle', a: .01, d: .32, peak: .12, lp: 1200 }); tone(o, { f: mtof(58), f2: mtof(55), t: t + .36, type: 'triangle', a: .01, d: .6, peak: .12, lp: 1000, vib: [6, 6] }); },
+  pass: (o, t) => { tone(o, { f: mtof(67), t, type: 'triangle', a: .01, d: .2, peak: .08, lp: 1800 }); tone(o, { f: mtof(64), t: t + .22, type: 'triangle', a: .01, d: .35, peak: .08, lp: 1800 }); },
+  undo: (o, t) => { tone(o, { f: mtof(76), t, type: 'triangle', a: .005, d: .15, peak: .07, lp: 2000 }); tone(o, { f: mtof(71), t: t + .12, type: 'triangle', a: .005, d: .25, peak: .07, lp: 2000 }); },
+  vote: (o, t) => { tone(o, { f: 1046, t, a: .002, d: .07, peak: .06 }); tone(o, { f: 1568, t: t + .06, a: .002, d: .1, peak: .05 }); },
+  join: (o, t) => { bell(o, 76, t, .5, .7); bell(o, 81, t + .15, .8, .7); },
+  over: (o, t) => {
+    [60, 64, 67].forEach((m, i) => tone(o, { f: mtof(m), t: t + i * .12, type: 'triangle', a: .01, d: .2, peak: .12, lp: 2500 }));
+    [60, 64, 67, 72].forEach(m => tone(o, { f: mtof(m), t: t + .4, type: 'triangle', a: .02, d: 1.5, peak: .07, lp: 2200, vib: [5, 3] }));
+    bell(o, 84, t + .4, 1.6, .9);
+  },
+};
+function sfx(fn) { if (!snd.fx || !audio()) return; try { fn(fxOut, ac.currentTime + .01); } catch {} }
+
+// Pulse waves for the chiptune voices, built once per audio context.
+const pulses = new WeakMap();
+function pulse(duty) {
+  let m = pulses.get(ac); if (!m) pulses.set(ac, m = {});
+  if (!m[duty]) {
+    const n = 64, re = new Float32Array(n), im = new Float32Array(n);
+    for (let k = 1; k < n; k++) { re[k] = 2 / (k * Math.PI) * Math.sin(2 * Math.PI * k * duty); im[k] = 2 / (k * Math.PI) * (1 - Math.cos(2 * Math.PI * k * duty)); }
+    m[duty] = ac.createPeriodicWave(re, im);
+  }
+  return m[duty];
+}
+// A chiptune voice: an even level for the note's length, then a quick release.
+function chip(out, { f, t, len, wave, type = 'square', peak = .06, vib }) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  if (wave) o.setPeriodicWave(wave); else o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  if (vib && len > .3) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vib[0]; lg.gain.setValueAtTime(0, t + .15); lg.gain.linearRampToValueAtTime(vib[1], t + len); l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + len + .05); }
+  o.connect(g); g.connect(out);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + .003); g.gain.linearRampToValueAtTime(peak * .7, t + len); g.gain.linearRampToValueAtTime(0, t + len + .025);
+  o.start(t); o.stop(t + len + .05);
+}
+// A distorted guitar amp in front of a music bus, built once per bus.
+const amps = new WeakMap();
+function amp(out) {
+  let a = amps.get(out);
+  if (!a) {
+    const hp = ac.createBiquadFilter(), sh = ac.createWaveShaper(), cab = ac.createBiquadFilter(), mid = ac.createBiquadFilter(), g = ac.createGain();
+    const n = 2048, curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; curve[i] = Math.tanh(x * 7) / Math.tanh(7); }
+    hp.type = 'highpass'; hp.frequency.value = 90; sh.curve = curve; sh.oversample = '4x';
+    cab.type = 'lowpass'; cab.frequency.value = 4200; cab.Q.value = .8;
+    mid.type = 'peaking'; mid.frequency.value = 550; mid.Q.value = 1; mid.gain.value = -5;
+    g.gain.value = .07;
+    hp.connect(sh); sh.connect(cab); cab.connect(mid); mid.connect(g); g.connect(out);
+    amps.set(out, a = hp);
+  }
+  return a;
+}
+
+// Music instruments.
+const I = {
+  bass: (o, m, t, d, v = 1) => { tone(o, { f: mtof(m), t, type: 'triangle', a: .01, d, peak: .3 * v, lp: 700 }); tone(o, { f: mtof(m), t, a: .01, d, peak: .16 * v }); },
+  keys: (o, ms, t, d, v = 1) => ms.forEach(m => { tone(o, { f: mtof(m), t, a: .006, d, peak: .06 * v, lp: 2400 }); tone(o, { f: mtof(m) * 2, t, a: .004, d: d * .35, peak: .02 * v }); }),
+  vibes: (o, m, t, d, v = 1) => { tone(o, { f: mtof(m), t, a: .004, d, peak: .09 * v, vib: [5.5, 2] }); tone(o, { f: mtof(m) * 4, t, a: .002, d: .12, peak: .012 * v }); },
+  flute: (o, m, t, d, v = 1) => tone(o, { f: mtof(m), t, a: .08, d, peak: .07 * v, vib: [5, 3], lp: 3000 }),
+  pad: (o, ms, t, d, v = 1) => ms.forEach(m => [-7, 7].forEach(dt => tone(o, { f: mtof(m), t, type: 'sawtooth', a: 1, d, peak: .014 * v, detune: dt, lp: 800 }))),
+  box: (o, m, t, v = 1) => { tone(o, { f: mtof(m), t, a: .003, d: .9, peak: .06 * v }); tone(o, { f: mtof(m) * 3, t, a: .002, d: .25, peak: .015 * v }); },
+  kick: (o, t, v = 1) => tone(o, { f: 120, f2: 45, glide: .12, t, a: .003, d: .22, peak: .35 * v }),
+  hat: (o, t, v = 1) => hiss(o, { t, d: .035, peak: .04 * v, f: 8000 }),
+  brush: (o, t, v = 1) => hiss(o, { t, d: .14, peak: .05 * v, type: 'bandpass', f: 2500, q: .6 }),
+  rim: (o, t, v = 1) => { tone(o, { f: 1750, t, a: .001, d: .03, peak: .05 * v }); hiss(o, { t, d: .02, peak: .03 * v, f: 3000 }); },
+  shaker: (o, t, v = 1) => hiss(o, { t, d: .045, peak: .02 * v, f: 6000 }),
+  // 8-bit voices.
+  lead8: (o, m, t, len, v = 1) => chip(o, { f: mtof(m), t, len, wave: pulse(.25), peak: .04 * v, vib: [6, 8] }),
+  arp8: (o, m, t, len, v = 1) => chip(o, { f: mtof(m), t, len, wave: pulse(.125), peak: .017 * v }),
+  tri8: (o, m, t, len, v = 1) => chip(o, { f: mtof(m), t, len, type: 'triangle', peak: .15 * v }),
+  kick8: (o, t, v = 1) => { tone(o, { f: 200, f2: 50, glide: .07, t, type: 'triangle', a: .001, d: .1, peak: .3 * v }); hiss(o, { t, d: .02, peak: .06 * v, type: 'lowpass', f: 1200 }); },
+  snare8: (o, t, v = 1) => hiss(o, { t, d: .11, peak: .11 * v, f: 1800 }),
+  hat8: (o, t, v = 1) => hiss(o, { t, d: .022, peak: .03 * v, f: 9000 }),
+  // Industrial metal voices. Guitars go through the amp.
+  power: (o, m, t, d, v = 1) => [0, 7, 12].forEach(iv => [-9, 9].forEach(dt => tone(amp(o), { f: mtof(m + iv), t, type: 'sawtooth', a: .004, d, peak: .22 * v, detune: dt, lp: 3500 }))),
+  chug: (o, m, t, v = 1) => [0, 7].forEach(iv => [-9, 9].forEach(dt => tone(amp(o), { f: mtof(m + iv), t, type: 'sawtooth', a: .002, d: .09, peak: .26 * v, detune: dt, lp: 750 }))),
+  sub: (o, m, t, d, v = 1) => tone(o, { f: mtof(m), t, type: 'triangle', a: .005, d, peak: .17 * v, lp: 260 }),
+  kick2: (o, t, v = 1) => { tone(o, { f: 150, f2: 42, glide: .09, t, a: .002, d: .2, peak: .4 * v }); hiss(o, { t, d: .012, peak: .07 * v, f: 3500 }); },
+  snare2: (o, t, v = 1) => { hiss(o, { t, d: .17, peak: .22 * v, type: 'bandpass', f: 1900, q: .7 }); tone(o, { f: 210, f2: 160, t, type: 'triangle', a: .001, d: .09, peak: .14 * v }); },
+  clank: (o, t, v = 1) => { [1, 2.76, 5.4].forEach((r, i) => tone(o, { f: 380 * r, t, a: .001, d: .35 / (i + 1), peak: .05 * v })); hiss(o, { t, d: .1, peak: .08 * v, type: 'bandpass', f: 4200, q: 5 }); },
+  crash: (o, t, v = 1) => hiss(o, { t, d: .9, peak: .06 * v, f: 5000 }),
+  ihat: (o, t, v = 1) => hiss(o, { t, d: .03, peak: .035 * v, f: 7500 }),
+  seq: (o, m, t, d, cut, v = 1) => tone(o, { f: mtof(m), t, type: 'sawtooth', a: .003, d, peak: .05 * v, lp: cut }),
+};
+// A repeatable "random" number, so each eight-bar pass varies but a loop never sounds chaotic.
+const rnd = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+const ch = (r, ...k) => ({ r, k });
+const C6 = ch(36, 60, 64, 67, 69), Am7 = ch(45, 57, 60, 64, 67), Dm7 = ch(38, 57, 60, 62, 65), G7 = ch(43, 59, 62, 65, 67), A7 = ch(45, 57, 61, 64, 67),
+  F6 = ch(41, 57, 60, 62, 65), Fm6 = ch(41, 56, 60, 62, 65), Em7 = ch(40, 59, 62, 64, 67);
+const Fma7 = ch(41, 57, 60, 64, 69), Gm9 = ch(43, 58, 62, 65, 69), C9 = ch(36, 58, 62, 64, 67), Am = ch(45, 55, 60, 64, 67), D9 = ch(38, 54, 60, 64, 66), Bbma7 = ch(46, 57, 62, 65, 69);
+const Dma7 = ch(38, 61, 62, 66, 69), Bm7 = ch(47, 59, 62, 66, 69), Gma7 = ch(43, 55, 59, 62, 66), A6s = ch(45, 62, 64, 66, 69);
+const nF = ch(41, 65, 69, 72), nDm = ch(38, 62, 65, 69), nBb = ch(46, 62, 65, 70), nC = ch(36, 64, 67, 72), nAm = ch(45, 64, 69, 72), nGm = ch(43, 62, 67, 70);
+// The 8-bit tune: per bar, [step, note, length in sixteenths].
+const TUNE_A = [
+  [[0, 72, 2], [2, 77, 2], [4, 81, 3], [7, 79, 1], [8, 77, 2], [10, 72, 2], [12, 74, 2], [14, 77, 2]],
+  [[0, 81, 4], [4, 79, 2], [6, 77, 2], [8, 74, 4], [12, 77, 2], [14, 74, 2]],
+  [[0, 74, 2], [2, 77, 2], [4, 82, 3], [7, 81, 1], [8, 79, 2], [10, 77, 2], [12, 74, 4]],
+  [[0, 76, 2], [2, 79, 2], [4, 84, 6], [10, 82, 2], [12, 79, 2], [14, 76, 2]],
+  [[0, 77, 2], [2, 81, 2], [4, 84, 3], [7, 82, 1], [8, 81, 2], [10, 77, 2], [12, 79, 2], [14, 81, 2]],
+  [[0, 84, 4], [4, 81, 2], [6, 76, 2], [8, 79, 3], [11, 77, 1], [12, 76, 4]],
+  [[0, 74, 2], [2, 77, 2], [4, 82, 2], [6, 81, 2], [8, 79, 2], [10, 77, 2], [12, 76, 2], [14, 74, 2]],
+  [[0, 72, 3], [3, 76, 1], [4, 79, 4], [8, 84, 4], [12, 79, 2], [14, 76, 2]],
+];
+const TUNE_B = [
+  [[0, 70, 2], [2, 74, 2], [4, 77, 2], [6, 82, 4], [10, 81, 2], [12, 82, 2], [14, 84, 2]],
+  [[0, 84, 6], [6, 79, 2], [8, 76, 2], [10, 79, 2], [12, 84, 2], [14, 86, 2]],
+  [[0, 84, 3], [3, 81, 1], [4, 76, 4], [8, 81, 3], [11, 79, 1], [12, 76, 4]],
+  [[0, 77, 2], [2, 81, 2], [4, 86, 4], [8, 84, 2], [10, 81, 2], [12, 77, 4]],
+  [[0, 79, 2], [2, 82, 2], [4, 86, 3], [7, 84, 1], [8, 82, 2], [10, 79, 2], [12, 74, 4]],
+  [[0, 76, 2], [2, 79, 2], [4, 84, 4], [8, 82, 2], [10, 79, 2], [12, 76, 2], [14, 72, 2]],
+  [[0, 77, 4], [4, 81, 4], [8, 84, 4], [12, 89, 4]],
+  [[0, 88, 2], [2, 84, 2], [4, 79, 2], [6, 76, 2], [8, 72, 2], [10, 76, 2], [12, 79, 2], [14, 84, 2]],
+];
+// The industrial riffs, in drop D: per bar, [step, root note, length in sixteenths, open (1) or palm-muted (0)].
+const VERSE = [[0, 38, 2, 1], [2, 38, 1, 0], [3, 38, 1, 0], [4, 38, 1, 0], [6, 41, 2, 1], [8, 38, 1, 0], [9, 38, 1, 0], [10, 43, 2, 1], [12, 38, 1, 0], [13, 38, 1, 0], [14, 44, 1, 1], [15, 43, 1, 1]];
+const TURN = [[0, 38, 2, 1], [2, 38, 1, 0], [3, 38, 1, 0], [4, 48, 4, 1], [8, 46, 4, 1], [12, 45, 4, 1]];
+// The chorus: two open chords per bar.
+const CHORUS = [[38, 41], [43, 41], [38, 41], [48, 45], [38, 41], [43, 46], [48, 46], [45, 45]];
+// Each song is eight bars of sixteenth-note steps; play(step, bar, pass, time, out, sixteenth) schedules that step.
+const SONGS = {
+  quiz: { bpm: 116, swing: .12,
+    main: [C6, Am7, Dm7, G7, C6, A7, Dm7, G7], alt: [C6, Am7, Dm7, G7, F6, Fm6, Em7, G7],
+    play(s, b, n, t, o, q) {
+      const at = (n2, b2) => (n2 % 2 ? this.alt : this.main)[b2], C = at(n, b), N = b === 7 ? at(n + 1, 0) : at(n, b + 1);
+      if (s === 0) I.bass(o, C.r, t, q * 6);
+      if (s === 8) I.bass(o, C.r + 7, t, q * 5, .85);
+      if (s === 14) I.bass(o, N.r - 1, t, q * 2, .7);
+      if (s === 6 || s === 14) I.keys(o, C.k, t, q * 1.6, s === 6 ? 1 : .8);
+      if (s === 0 && b % 2 === 0) I.keys(o, C.k, t, q * 3, .6);
+      if (s % 4 === 0) I.hat(o, t, .7); else if (s % 4 === 2) I.hat(o, t, .4);
+      if (s === 0 || s === 8) I.kick(o, t, .7);
+      if (s === 4 || s === 12) I.brush(o, t);
+      // A light vibraphone tune on two passes out of three, resting on the last bar.
+      if (n % 3 !== 2 && b < 7) {
+        const RH = [[0, 6, 8], [2, 6, 10, 14], [0, 4, 10], [6, 8, 12], [0, 3, 6, 8]], rh = RH[Math.floor(rnd(n, b) * RH.length)], k = rh.indexOf(s);
+        if (k >= 0) { const tones = C.k.map(m => m + 12); I.vibes(o, tones[Math.floor(rnd(n * 7 + b, k) * tones.length)], t, q * 4, .9); }
+      }
+    } },
+  lounge: { bpm: 98, swing: 0,
+    main: [Fma7, Fma7, Gm9, C9, Am, D9, Gm9, C9], alt: [Fma7, Fma7, Gm9, C9, Bbma7, Am, Gm9, C9],
+    play(s, b, n, t, o, q) {
+      const C = (n % 2 ? this.alt : this.main)[b];
+      if (s === 0 || s === 8) I.bass(o, C.r, t, q * 5, s ? .8 : 1);
+      if (s === 6 || s === 14) I.bass(o, C.r + 7, t, q * 2, .75);
+      if ((b % 2 ? [2, 6, 12] : [0, 6, 10]).includes(s)) I.keys(o, C.k, t, q * 2.4, .8);
+      if ((b % 2 ? [4, 10] : [0, 6, 12]).includes(s)) I.rim(o, t, .8);
+      I.shaker(o, t, s % 2 ? .5 : 1);
+      if (s === 0 || s === 8) I.kick(o, t, .4);
+      // A slow flute line every other pass.
+      if (n % 2 === 1 && (s === 0 || s === 10) && b < 7) { const tones = C.k.map(m => m + 12); I.flute(o, tones[Math.floor(rnd(n + b, s) * tones.length)], t, q * (s ? 5 : 9)); }
+    } },
+  think: { bpm: 84, swing: 0,
+    main: [Dma7, Dma7, Bm7, Bm7, Gma7, Gma7, A6s, A6s],
+    play(s, b, n, t, o, q) {
+      const C = this.main[b];
+      if (s === 0 && b % 2 === 0) I.pad(o, C.k, t, q * 30);
+      if (s === 0) I.bass(o, C.r, t, q * 14, .55);
+      if (s % 2 === 0 && rnd(n * 16 + b, s) > .3) { const tones = C.k.map(m => m + 12), k = (s / 2 + b) % tones.length; I.box(o, tones[b % 2 ? tones.length - 1 - k : k], t, .6 + rnd(b, s) * .4); }
+      if (s % 4 === 2) I.shaker(o, t, .5);
+    } },
+  chip: { bpm: 138, swing: .08,
+    main: [nF, nDm, nBb, nC, nF, nAm, nBb, nC], alt: [nBb, nC, nAm, nDm, nGm, nC, nF, nC],
+    play(s, b, n, t, o, q) {
+      const C = (n % 2 ? this.alt : this.main)[b], note = (n % 2 ? TUNE_B : TUNE_A)[b].find(x => x[0] === s);
+      if (note) I.lead8(o, note[1], t, q * note[2] * .92);
+      // A bouncing triangle bass: root, octave, fifth, octave.
+      if (s % 4 === 0) I.tri8(o, C.r + [0, 12, 7, 12][s / 4], t, q * 2.6);
+      // A quiet arpeggio of the chord under the tune.
+      I.arp8(o, C.k[[0, 1, 2, 1][s % 4]], t, q * .8);
+      if (s === 0 || s === 8 || (s === 10 && b % 2)) I.kick8(o, t);
+      if (s === 4 || s === 12) I.snare8(o, t);
+      if (s % 2 === 0) I.hat8(o, t, s % 4 ? .6 : 1);
+    } },
+  mill: { bpm: 112, swing: 0,
+    play(s, b, n, t, o, q) {
+      const chorus = n % 2 === 1, roots = CHORUS[b];
+      const riff = chorus ? [[0, roots[0], 8, 1], [8, roots[1], 6, 1], [14, 38, 1, 0], [15, 38, 1, 0]] : b % 4 === 3 ? TURN : VERSE;
+      const hit = riff.find(x => x[0] === s);
+      if (hit) {
+        const [, m, len, open] = hit;
+        if (open) I.power(o, m, t, q * len * 1.1); else I.chug(o, m, t);
+        I.sub(o, m, t, q * len * (open ? 1 : .8), open ? 1 : .7);
+      }
+      if (s === 4 || s === 12) I.snare2(o, t);
+      if (chorus) {
+        // Double kick on every sixteenth, and a synth line on the chord's fifths with its filter opening across the bar.
+        I.kick2(o, t, s % 2 ? .6 : 1);
+        if (s === 0 && b % 4 === 0) I.crash(o, t);
+        if (s % 4 === 2) I.ihat(o, t, .7);
+        I.seq(o, [62, 69, 74, 69][s % 4] + roots[s < 8 ? 0 : 1] - 38, t, q * .9, 500 + s * 160);
+      } else {
+        if ([0, 3, 6, 8, 10, 13].includes(s)) I.kick2(o, t, s % 4 ? .75 : 1);
+        if (s % 2 === 0) I.ihat(o, t, s % 4 ? .5 : .9);
+        if (s === 14 && b % 2 === 1) I.clank(o, t);
+        // An alarm-like synth over the second half of the verse.
+        if (b >= 4 && s % 4 === 0) I.seq(o, [74, 75, 74, 69][s / 4], t, q * 3, 1800, .8);
+      }
+    } },
+};
+function startSong() {
+  stopSong();
+  if (!snd.music || !audio()) return;
+  const S = SONGS[snd.track], beat = 60 / S.bpm, q = beat / 4, pos = [0, .25, .5 + S.swing, .75 + S.swing / 2];
+  const bus = ac.createGain(), t0 = ac.currentTime + .15;
+  bus.gain.setValueAtTime(0, ac.currentTime); bus.gain.linearRampToValueAtTime(1, ac.currentTime + 2); bus.connect(muOut);
+  let i = 0;
+  // Schedule notes a little ahead of time, so the music keeps steady time even when the tab is in the background.
+  const pump = () => {
+    const until = ac.currentTime + 1.5;
+    for (;;) {
+      const t = t0 + Math.floor(i / 4) * beat + pos[i % 4] * beat;
+      if (t > until) break;
+      if (t >= ac.currentTime) { const bar = Math.floor(i / 16); try { S.play(i % 16, bar % 8, Math.floor(bar / 8), t, bus, q); } catch {} }
+      i++;
+    }
+  };
+  pump(); song = { bus, timer: setInterval(pump, 250) };
+}
+function stopSong() {
+  if (!song) return;
+  clearInterval(song.timer); const { bus } = song; song = null;
+  try { const t = ac.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + .6); } catch {}
+  setTimeout(() => { try { bus.disconnect(); } catch {} }, 2500);
+}
+// The first click or key press anywhere lets sound start.
+function wake() { if ((snd.fx || snd.music) && audio() && snd.music && !song) startSong(); }
+addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+
+// Game sounds come from what changed on the table, so everyone hears them, whoever acted.
+let sndPrev = null;
+function soundEvents() {
+  if (mode !== 'table' || !T) { sndPrev = null; return; }
+  const d = derive(), hist = T.history || [], h = hist[hist.length - 1];
+  const now = { code, game: T.game, phase: T.phase, hl: hist.length, out: h?.outcome, clues: isSniff() ? sround().cur.length : d.cur.length, people: members.length,
+    votes: T.phase === 'result' ? closeVotes()?.yes.length || 0 : T.phase === 'svote' ? Object.keys(sniffVotes()).length : 0 };
+  const p = sndPrev; sndPrev = now;
+  if (!p || p.code !== now.code) return; // no fanfare just for opening a table
+  if (p.phase !== now.phase || p.game !== now.game) {
+    if (now.phase === 'pick') { sfx(FX.deal); if (d.guesser === me) setTimeout(() => sfx(FX.turn), 600); }
+    else if (now.phase === 'clues') sfx(FX.flip);
+    else if (now.phase === 'review') { if (judged(d).some(c => c.cancel)) setTimeout(() => sfx(FX.stamp), 250); }
+    else if (now.phase === 'guess') sfx(FX.reveal);
+    else if (now.phase === 'result') sfx(now.out === 'correct' ? FX.correct : now.out === 'wrong' ? FX.wrong : FX.pass);
+    else if (now.phase === 'sclues') { sfx(FX.deal); if (sround().next === me) setTimeout(() => sfx(FX.turn), 600); }
+    else if (['discuss', 'svote', 'sguess'].includes(now.phase)) sfx(FX.turn);
+    else if (now.phase === 'sresult') { const h = T.history.at(-1); sfx(h && (h.outcome === 'team') !== (h.sniffer === me) ? FX.correct : FX.wrong); }
+    else if (now.phase === 'over') sfx(FX.over);
+    return;
+  }
+  if (['clues', 'sclues'].includes(now.phase) && now.clues > p.clues) sfx(FX.clue(now.clues));
+  if (now.phase === 'result' && now.hl === p.hl && now.out !== p.out) sfx(now.out === 'correct' ? FX.correct : FX.undo);
+  else if (now.votes > p.votes) sfx(FX.vote);
+  if (now.people > p.people) sfx(FX.join);
+}
+
+// The settings panel.
+const sndp = $('#sndp');
+$('#trks').innerHTML = Object.entries(TRACKS).map(([k, n]) => `<button type="button" class="trk" data-track="${k}">${n}</button>`).join('');
+function sndUi() {
+  $('#fxOn').checked = snd.fx; $('#fxVol').value = snd.fxVol; $('#fxVol').disabled = !snd.fx;
+  $('#muOn').checked = snd.music; $('#muVol').value = snd.muVol; $('#muVol').disabled = !snd.music;
+  for (const b of sndp.querySelectorAll('[data-track]')) b.setAttribute('aria-pressed', String(b.dataset.track === snd.track));
+  $('#trkNote').textContent = TRACK_NOTES[snd.track];
+}
+function setSnd(change) { Object.assign(snd, change); saveSnd(); applyVolumes(); sndUi(); renderHeader(); }
+function toggleSnd(open = sndp.hidden) { sndp.hidden = !open; if (open) sndUi(); renderHeader(); if (open) $('#fxOn').focus(); }
+sndp.addEventListener('input', e => {
+  if (e.target.id === 'fxVol') setSnd({ fxVol: +e.target.value });
+  if (e.target.id === 'muVol') setSnd({ muVol: +e.target.value });
+});
+sndp.addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'fxOn') { setSnd({ fx: e.target.checked }); sfx(FX.reveal); }
+  if (id === 'fxVol') sfx(FX.reveal); // a sample at the new level
+  if (id === 'muOn') { setSnd({ music: e.target.checked }); if (snd.music) startSong(); else stopSong(); }
+});
+sndp.addEventListener('click', e => {
+  const b = e.target.closest('[data-track]'); if (!b) return;
+  const same = b.dataset.track === snd.track && snd.music && song;
+  setSnd({ track: b.dataset.track, music: true }); if (!same) startSong();
+});
+document.addEventListener('pointerdown', e => { if (!sndp.hidden && !sndp.contains(e.target) && !e.target.closest('[data-a="sound"]')) toggleSnd(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sndp.hidden) { toggleSnd(false); hdr.querySelector('[data-a="sound"]')?.focus(); } });
+const SPEAKER = on => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${on
+  ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+  : '<path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
+
+/* ---------- actions ---------- */
+// Practice words are easy and concrete, so the first round is about the rules, not the vocabulary.
+const PRACTICE = 'apple beach birthday cat dog pizza moon snow train rain sun tree book fire ocean school chocolate football guitar camera'.split(' ');
+const practiceWords = () => shuffle(isPhrases() ? Object.keys(PDECKS.easy) : PRACTICE).slice(0, 5);
+// Deal a deck from the table's level (of words or phrases), skipping ones this table has already played.
+// Once a level runs out of new ones, it starts over.
+function dealDeck(level, need) {
+  const pool = Object.keys(deckSet(T)[level]);
+  if (pool.length < need) throw new Error('word list missing');
+  const played = (T.history || []).filter(h => !h.practice).map(h => h.word);
+  let seen = [...new Set([...(T.seen || []), ...played])].filter(w => DICT[w] || PDICT[w]);
+  const old = new Set(seen);
+  let deck = shuffle(pool.filter(w => !old.has(w))).slice(0, need);
+  if (deck.length < need) {
+    const have = new Set(deck);
+    deck = deck.concat(shuffle(pool.filter(w => !have.has(w))).slice(0, need - deck.length));
+    const inLevel = new Set(pool);
+    seen = seen.filter(w => !inLevel.has(w));
+  }
+  return { deck, seen };
+}
+const cardWord = i => T.practice ? (T.pdeck || [])[i] : T.deck[derive().card * 5 + i];
+// A new table opens on the mode choice; choosing one moves it on to the room setup (the lobby).
+function createTable() {
+  return act(async () => {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c, tries = 0;
+    do { c = Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join(''); tries++; }
+    while ((await db.doc('tables/' + c).get()).exists && tries < 6);
+    await db.doc('tables/' + c).set({ phase: 'mode', game: 0, cards: 13, level: DEFAULT_LEVEL, created: Date.now(), history: [], order: [] });
+    await db.doc('tables/' + c + '/members/' + me).set({ joined: Date.now() });
+    location.hash = 'table-' + c;
+  });
+}
+function startGame(practice) {
+  return act(() => {
+    if (!['lobby', 'over'].includes(T.phase) || tooFew()) return;
+    const game = (T.game || 0) + 1, level = levelOf(T);
+    if (isSniff()) return sniffReady() ? tref().update({ ...sniffDeal(game, 0, 0, practice, []), phase: 'sclues', game, level, history: [], practice, votes: {} }) : undefined;
+    const order = members.map(m => m.id), N = cardsOf(T);
+    const { deck, seen } = dealDeck(level, N * 5);
+    return tref().update({ phase: 'pick', game, order, level, deck, seen, history: [], skip: 0, pick: null, word: null, shown: [], guess: '', practice, pdeck: practice ? practiceWords() : [] });
+  });
+}
+// A new deal for round r of Parameter Sniffing: a topic this game hasn't had, its words in a fresh order, the
+// parameter, a sniffer (not last round's, when there's a choice) and a random first player. Practice is always easy.
+function sniffDeal(game, r, deal, practice, hist) {
+  const deck = TDECKS[practice ? 'easy' : levelOf(T)], used = new Set([...hist.map(h => h.topic), T.topic]);
+  const topics = Object.keys(deck), fresh = topics.filter(t => !used.has(t)), topic = shuffle(fresh.length ? fresh : topics)[0];
+  const people = members.map(m => m.id), last = hist.at(-1)?.sniffer, pool = people.length > 1 ? people.filter(id => id !== last) : people;
+  const sniffer = pool[Math.floor(Math.random() * pool.length)], key = `${game}.${r}.${deal}`;
+  return { topic, grid: shuffle(deck[topic]), sx: seal(Math.floor(Math.random() * 16), key), sn: seal(sniffer, key), order: people,
+    first: Math.floor(Math.random() * people.length), deal };
+}
+// A round's outcome and points. Caught, and the word missed or not tried: everyone else scores 1. Never caught: the
+// sniffer scores 2. Caught but named the word: the sniffer scores 1. Practice rounds score nothing.
+function finishRound(s, votes, caught, guess) {
+  const stole = caught && guess === s.secret, outcome = !caught ? 'escaped' : stole ? 'stole' : 'team';
+  const points = T.practice ? {} : outcome === 'team' ? Object.fromEntries(s.order.filter(id => id !== s.sniffer).map(id => [id, 1])) : { [s.sniffer]: outcome === 'escaped' ? 2 : 1 };
+  const h = { topic: T.topic, word: s.word, sniffer: s.sniffer, clues: s.cur.map(c => ({ by: c.by, t: c.text })), votes: votes || {}, caught,
+    guess: Number.isInteger(guess) ? T.grid[guess] ?? null : null, outcome, points, practice: !!T.practice };
+  return tref().update({ phase: 'sresult', history: [...T.history, h], votes: {} });
+}
+async function writeClue(by, text) {
+  const d = derive();
+  await db.doc(`tables/${code}/clues/${T.game}-${d.r}-${by}`).set({ game: T.game, round: d.r, by, text });
+  const s = await db.collection('tables/' + code + '/clues').get();
+  const have = new Set(s.docs.map(x => x.data()).filter(c => c.game === T.game && c.round === d.r).map(c => c.by));
+  if (d.givers.every(id => have.has(id))) {
+    const now = await tref().get();
+    if (now.exists && now.data().phase === 'clues') await tref().update({ phase: 'review' });
+  }
+}
+function submitGuess(by, g) {
+  const right = g !== null && (isPhrases() ? phraseKey(g) === phraseKey(T.word) : sameWord(g, T.word));
+  const outcome = g === null ? 'pass' : right ? 'correct' : 'wrong';
+  const d = derive(), all = judged(d);
+  const h = (T.history || []).concat({ word: T.word, guess: g || '', outcome, by, practice: !!T.practice,
+    clues: all.map(c => ({ t: c.text, by: c.by, x: c.cancel, w: c.cancel ? (c.auto ? c.why : '') : '' })) });
+  return tref().update({ history: h, phase: 'result', guess: g || '' });
+}
+// The seating from the next guesser on: players who have left drop out of the order, players who
+// joined since are added at the end, and `skip` makes the next seated player after the current guesser go.
+function reseat(d) {
+  const present = new Set(members.map(m => m.id)), old = d.order, idx = old.indexOf(d.guesser);
+  let nextG = null; for (let k = 1; k <= old.length; k++) { const c = old[(idx + k) % old.length]; if (present.has(c)) { nextG = c; break; } }
+  const order = old.filter(id => present.has(id)).concat(members.map(m => m.id).filter(id => !old.includes(id)));
+  if (!order.length) return { order, skip: 0 };
+  const ni = Math.max(0, order.indexOf(nextG));
+  return { order, skip: ((ni - d.r) % order.length + order.length) % order.length };
+}
+// Hands a round whose guesser has left to the next seated player: a fresh pick, and this round's clues cleared,
+// read fresh so that one landing after this page last drew the table goes too.
+async function handOn() {
+  const d = derive(), { order, skip } = reseat(d);
+  if (!order.length) return tref().update({ phase: 'lobby' });
+  const s = await db.collection('tables/' + code + '/clues').get();
+  await Promise.all(s.docs.filter(x => { const c = x.data(); return c.game === T.game && c.round === d.r; }).map(x => db.doc(`tables/${code}/clues/${x.id}`).delete()));
+  return tref().update({ phase: 'pick', order, skip, pick: null, word: null, shown: [] });
+}
+// Leader-only actions do nothing for anyone else, including a button drawn just before the lead moved.
+const lead = fn => (...a) => isLeader() ? fn(...a) : undefined;
+const A = {
+  create: () => createTable(),
+  // Opening a mode's tile is this viewer's own business; choosing a mode is the leader's, and moves the table on.
+  modeInfo: k => { if (Object.hasOwn(MODES, k)) { modeOpen = modeOpen === k ? null : k; render(); } },
+  chooseMode: lead(k => Object.hasOwn(MODES, k) && (phrasesReady || !MODES[k].phrases) && ['mode', 'lobby'].includes(T?.phase)
+    && act(() => tref().update({ mode: k, phase: 'lobby' }))),
+  changeMode: lead(() => T?.phase === 'lobby' && act(() => { modeOpen = modeKey(T); return tref().update({ phase: 'mode' }); })),
+  // Taking a seat mid-round: sit this round out and join in from the next one.
+  join: () => act(() => { const mid = ROUND_PHASES.includes(T?.phase);
+    return mref(me).set({ joined: Date.now(), seen: Date.now(), ...(mid ? { wait: roundKey(derive().r) } : {}) }); }),
+  leave: () => act(async () => { await mref(me).delete(); location.hash = ''; }),
+  kick: lead(id => act(() => mref(id).delete())),
+  cards: lead(n => act(() => tref().update({ cards: n }))),
+  level: lead(v => Object.hasOwn(LEVELS, v) && act(() => tref().update({ level: v }))),
+  start: lead(() => startGame(false)),
+  practice: lead(() => startGame(true)),
+  // Every step checks the game is still where the button was drawn, so a late click does nothing. The ones a
+  // slow page could get wrong (Skip, Stop waiting) re-read the table first.
+  pick: i => act(() => { if (T.phase !== 'pick' || derive().guesser !== me) return; return tref().update({ pick: i, word: cardWord(i), phase: 'clues' }); }),
+  swap: () => act(() => { const d = derive(); if (T.phase !== 'clues' || d.cur.length || !d.givers.includes(me)) return;
+    const p = ((T.pick ?? 0) + 1) % 5; return tref().update({ pick: p, word: cardWord(p) }); }),
+  skip: lead(() => act(async () => { const now = (await tref().get()).data(); if (now?.phase !== 'pick' || now.pick != null) return;
+    return tref().update({ skip: (now.skip || 0) + 1 }); })),
+  handOn: lead(() => act(() => { if (!ROUND_PHASES.includes(T.phase) || members.some(m => m.id === derive().guesser)) return; return handOn(); })),
+  clue: text => act(() => { if (T.phase !== 'clues' || !derive().givers.includes(me)) return; return writeClue(me, text); }),
+  review: lead(() => act(async () => { if ((await tref().get()).data()?.phase !== 'clues') return; return tref().update({ phase: 'review' }); })),
+  // A strike or keep is written on the clue; going back to what the automatic check says clears it.
+  toggle: id => act(() => { if (T.phase !== 'review') return; const c = judged(derive()).find(x => x.id === id); if (!c) return;
+    const next = !c.cancel;
+    return db.doc(`tables/${code}/clues/${id}`).update({ ov: next === c.auto ? null : next }); }),
+  // Show re-reads the clues first, so a strike made a moment ago is never left out of what the guesser sees.
+  show: () => act(async () => { if (T.phase !== 'review') return;
+    const s = await db.collection('tables/' + code + '/clues').get();
+    clues = s.docs.map(x => ({ id: x.id, ...x.data() })).filter(c => typeof c.text === 'string');
+    return tref().update({ phase: 'guess', shown: shuffle(judged(derive()).filter(c => !c.cancel).map(c => c.text)) }); }),
+  guess: g => act(() => { if (T.phase !== 'guess' || derive().guesser !== me) return; return submitGuess(me, g); }),
+  // Vote (or take back a vote) that a wrong guess was close enough. Each vote lives on the voter's own seat,
+  // so two people voting at once can't overwrite each other.
+  close: () => act(() => { const v = closeVotes(); if (T.phase !== 'result' || !v?.canVote || v.h.outcome !== 'wrong') return;
+    return mref(me).update({ close: v.mine ? null : v.key }); }),
+  // Anyone at the table can undo a close-enough win, and everyone sees who did. Bumping `vg` voids the earlier votes.
+  undoClose: () => act(() => { if (T.phase !== 'result') return; const h = (T.history || []).map(x => ({ ...x })); const last = h[h.length - 1]; if (!last?.accepted) return;
+    Object.assign(last, { outcome: 'wrong', accepted: false, vg: (last.vg || 0) + 1, undoneBy: me });
+    return tref().update({ history: h }); }),
+  // After a practice round: next() starts the real game, again() plays another practice round.
+  again: () => A.next(true),
+  next: lead((again = false) => act(() => {
+    if (T.phase !== 'result') return;
+    const d = derive(), wasPractice = !!T.practice;
+    if (!wasPractice && d.used >= d.N) return tref().update({ phase: 'over' });
+    if (tooFew()) return;
+    const prac = wasPractice && again ? { practice: true, pdeck: practiceWords() } : { practice: false };
+    const { order, skip } = reseat(d);
+    if (!order.length) return tref().update({ phase: 'lobby' });
+    return tref().update({ phase: 'pick', order, skip, pick: null, word: null, shown: [], guess: '', ...prac });
+  })),
+  lobby: lead(() => act(() => tref().update({ phase: 'lobby' }))),
+  // Parameter Sniffing. A clue goes on its own doc, numbered by turn; the last one of the round opens the talk.
+  rounds: lead(v => ROUND_COUNTS.includes(v) && act(() => tref().update({ rounds: v }))),
+  sclue: text => act(async () => { const r = sround(); if (T.phase !== 'sclues' || r.next !== me) return;
+    await db.doc(`tables/${code}/clues/${T.game}-${r.r}-${T.deal}-${me}`).set({ game: T.game, round: r.r, deal: T.deal, by: me, text, i: r.cur.length });
+    if (r.turns.every(id => id === me || r.cur.some(c => c.by === id))) { const now = (await tref().get()).data(); if (now?.phase === 'sclues' && now.deal === T.deal) await tref().update({ phase: 'discuss' }); } }),
+  sopen: lead(() => act(async () => { if ((await tref().get()).data()?.phase !== 'discuss') return; return tref().update({ phase: 'svote' }); })),
+  // A vote lives on the voter's own seat, so two people voting at once can't overwrite each other.
+  svote: id => act(() => { const r = sround(); if (T.phase !== 'svote' || id === me || !r.order.includes(id) || !members.some(m => m.id === me)) return;
+    return mref(me).update({ sv: `${r.key}:${id}` }); }),
+  // Caught only with the most votes outright: a tie lets the sniffer get away. A caught sniffer who is still here
+  // gets one guess at the word.
+  sreveal: lead(() => act(() => { if (T.phase !== 'svote') return;
+    const r = sround(), votes = sniffVotes(), tally = {};
+    for (const t of Object.values(votes)) tally[t] = (tally[t] || 0) + 1;
+    const top = Math.max(0, ...Object.values(tally));
+    const caught = top > 0 && tally[r.sniffer] === top && Object.values(tally).filter(v => v === top).length === 1;
+    if (caught && members.some(m => m.id === r.sniffer)) return tref().update({ phase: 'sguess', votes });
+    return finishRound(r, votes, caught, null); })),
+  sguess: i => act(() => { const r = sround(); if (T.phase !== 'sguess' || !r.mine || !(i >= 0 && i < 16)) return; return finishRound(r, T.votes, true, i); }),
+  // After a round: the next deal, the leaderboard after the last round, or from practice, the real game or more practice.
+  snext: lead((again = false) => act(() => { if (T.phase !== 'sresult' || tooFew()) return;
+    const wasPractice = !!T.practice;
+    if (!wasPractice && T.history.filter(h => !h.practice).length >= roundsOf(T)) return tref().update({ phase: 'over' });
+    if (!sniffReady()) return;
+    return tref().update({ ...sniffDeal(T.game, T.history.length, 0, wasPractice && again, T.history), phase: 'sclues', practice: wasPractice && again }); })),
+  sagain: () => A.snext(true),
+  sound: () => toggleSnd(),
+  rename() { err = ''; mode = 'name'; render(); setTimeout(() => $('#namein')?.select(), 0); },
+  async invite() {
+    const base = SERVER ? location.origin + location.pathname : ARTIFACT_URL;
+    const link = base ? base + '#table-' + code : '';
+    const text = `Come play No Dupes with us! ${link ? 'Open ' + link + ' and' : 'Open the No Dupes page and'} join table ${code}.`;
+    try { await navigator.clipboard.writeText(text); toast('Invite copied. Paste it in your Teams chat.'); }
+    catch { toast('Table code: ' + code); }
+  }
+};
+
+/* ---------- presence and the room leader ---------- */
+// Who's still here: each seated person's page bumps `seen` on their seat every so often. This page times
+// each bump by when it noticed the change, so players' clocks don't have to agree. Only on first sight, when
+// there is no change to time, does it trust the bump's own timestamp, so a freshly loaded page doesn't count
+// someone who left an hour ago as here.
+const BEAT_MS = 30e3, GONE_MS = 100e3;
+const beats = new Map(); // member id -> { seen, at }
+function noteBeats() {
+  const now = Date.now();
+  for (const m of members) {
+    const b = beats.get(m.id), last = Number(m.seen || m.joined) || 0;
+    if (!b) beats.set(m.id, { seen: m.seen, at: now - Math.min(Math.max(now - last, 0), GONE_MS) });
+    else if (b.seen !== m.seen) beats.set(m.id, { seen: m.seen, at: now });
+  }
+}
+const isHere = id => id === me || Date.now() - (beats.get(id)?.at ?? 0) < GONE_MS;
+const beat = () => { if (mode === 'table' && T && members.some(m => m.id === me)) mref(me).update({ seen: Date.now() }).catch(() => {}); };
+setInterval(beat, BEAT_MS);
+// A page that opens a table or wakes up beats at once, so a returning leader gets the controls back straight away.
+let beatFor = null;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
+// The room leader is the first person seated who is still here. They run the table and their page counts
+// close-enough votes, so a closed laptop hands both to the next person in line until it comes back.
+const leader = () => (members.find(m => isHere(m.id)) || members[0])?.id || null;
+const isLeader = () => leader() === me;
+
+// Called after every render: jobs the leader's page does for the whole table, each once.
+const leaderDone = new Set();
+function leaderTick() {
+  if (mode !== 'table' || !T || !db || busy || !isLeader()) return;
+  if (isSniff()) return sniffTick();
+  if (T.phase === 'clues') return cluesAllIn();
+  if (T.phase === 'result') return countCloseVotes();
+}
+// Once every clue-giver has a clue in, the round moves on to comparing. Writing the last clue usually does that,
+// but the last one can also arrive by someone leaving, and then only this catches it.
+function cluesAllIn() {
+  const d = derive(), key = `${code}-${T.game}-${d.r}-review`;
+  if (tooFew() || !d.givers.length || !d.givers.every(id => d.cur.some(c => c.by === id)) || leaderDone.has(key)) return;
+  leaderDone.add(key);
+  setTimeout(async () => {
+    try { if (isLeader() && (await tref().get()).data()?.phase === 'clues') { await tref().update({ phase: 'review' }); poke(); } }
+    catch (e) { console.error(e); leaderDone.delete(key); }
+  }, 400);
+}
+// Parameter Sniffing's jobs: the last clue opens the talk, the talk's timer opens the vote, and a sniffer who leaves
+// mid-round gets the round dealt again, or, once caught, loses their guess. Each runs once, after re-reading the table.
+function sniffTick() {
+  const ph = T.phase; if (!['sclues', 'discuss', 'svote', 'sguess'].includes(ph) || tooFew()) return;
+  const r = sround(), gone = !!r.sniffer && !members.some(m => m.id === r.sniffer);
+  const once = (job, fn) => { const k = `${code}-${r.key}-${ph}-${job}`; if (leaderDone.has(k)) return; leaderDone.add(k);
+    setTimeout(async () => { try { if (isLeader() && (await tref().get()).data()?.phase === ph) { await fn(); poke(); } } catch (e) { console.error(e); leaderDone.delete(k); } }, 400); };
+  if (gone && ph === 'sguess') return once('gone', () => finishRound(r, T.votes, true, null));
+  if (gone) return once('redeal', () => tref().update({ ...sniffDeal(T.game, r.r, T.deal + 1, !!T.practice, T.history), phase: 'sclues' }));
+  if (ph === 'sclues' && r.done) return once('talk', () => tref().update({ phase: 'discuss' }));
+  if (ph === 'discuss' && Date.now() >= voteWaitUntil(`disc-${code}-${r.key}`, DISCUSS_MS)) return once('vote', () => tref().update({ phase: 'svote' }));
+}
+// Once a majority has voted "close enough", the leader's page counts the card. One page does it, so votes cast
+// at the same moment still add up even though neither voter's page saw the other's vote first.
+function countCloseVotes() {
+  const v = closeVotes(), key = code + '-' + v?.key;
+  if (!v || v.h.outcome !== 'wrong' || v.yes.length < v.need || leaderDone.has(key)) return;
+  leaderDone.add(key);
+  setTimeout(async () => {
+    const w = closeVotes();
+    if (!T || T.phase !== 'result' || !isLeader() || !w || w.key !== v.key || w.h.outcome !== 'wrong' || w.yes.length < w.need) { leaderDone.delete(key); return; }
+    const h = T.history.map(x => ({ ...x })); Object.assign(h[h.length - 1], { outcome: 'correct', accepted: true });
+    try { await tref().update({ history: h }); poke(); } catch (e) { console.error(e); leaderDone.delete(key); }
+  }, 300);
+}
+
+/* ---------- rendering ---------- */
+const BOT_FACE = `<svg viewBox="0 0 38 38" aria-hidden="true"><line x1="19" y1="4" x2="19" y2="10" stroke="#16130c" stroke-width="2"/><circle cx="19" cy="4.5" r="2.6" fill="#d1281b" stroke="#16130c" stroke-width="1.2"/><rect x="6.5" y="10" width="25" height="19" rx="6" fill="#fffdf6" stroke="#16130c" stroke-width="2"/><g class="eyes"><circle cx="14" cy="18.5" r="3.2" fill="#16130c"/><circle cx="24" cy="18.5" r="3.2" fill="#16130c"/><circle cx="15.1" cy="17.4" r="1.1" fill="#fff"/><circle cx="25.1" cy="17.4" r="1.1" fill="#fff"/></g><path d="M14.5 24.5q4.5 2.8 9 0" stroke="#16130c" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="3.5" y="16" width="3" height="7" rx="1.5" fill="#16130c"/><rect x="31.5" y="16" width="3" height="7" rx="1.5" fill="#16130c"/></svg>`;
+const LOGO = `<svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#ff4fa3"/><circle cx="17" cy="17" r="3.8" fill="#12152e"/><circle class="ring" cx="17" cy="17" r="8.4" fill="none" stroke="#12152e" stroke-width="2.2"/><circle class="spin" cx="17" cy="17" r="12.8" fill="none" stroke="#12152e" stroke-width="2.2" stroke-dasharray="3.2 3"/><path d="M6.5 27.5 27.5 6.5" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg>`;
+const WORDMARK = `No <span class="dupe" data-t="Dupes">Dupes</span>`;
+// Things that should animate only when they first appear, not on every re-render.
+const seenAt = new Map();
+const fresh = (k, cls = ' pop') => { const now = performance.now(), t = seenAt.get(k); if (t === undefined) { seenAt.set(k, now); return cls; } return now - t < 700 ? cls : ''; };
+const av = id => `<span class="av" style="background:${hue(id)}" aria-hidden="true">${esc((nm(id) || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '?')}</span>`;
+// The mode tiles' little pictures: a clue card for the word games, a query editor for Parameter Sniffing.
+const modePic = k => `<span class="mpic" aria-hidden="true">${MODES[k].sniff ? '<span class="mcard sqpic"><b>@p</b> = ?</span>'
+  : `<span class="mcard${MODES[k].phrases ? ' ph' : ''}">${MODES[k].phrases ? 'piece of cake' : 'sky'}</span>`}</span>`;
+let modeOpen = null; // the mode tile this viewer has opened
+// The mode tiles' heads are made one height, the tallest, so the four tiles line up however their text wraps.
+function evenTiles() { const hs = [...app.querySelectorAll('.mhead')]; if (!hs.length) return; hs.forEach(h => h.style.minHeight = '');
+  const m = Math.max(...hs.map(h => h.offsetHeight)); hs.forEach(h => h.style.minHeight = m + 'px'); }
+addEventListener('resize', evenTiles); document.fonts?.ready.then(evenTiles);
+// Clicks that give up a seat or a game in progress ask once more: the button changes, and a second click within a
+// few seconds goes ahead.
+const armed = { key: '', at: 0 };
+const isArmed = k => armed.key === k && Date.now() - armed.at < 4000;
+const askBtn = (a, cls, label, sure, id = '', extra = '') => { const on = isArmed(a + ':' + id);
+  return `<button class="${cls}${on ? ' armed' : ''}" data-a="${a}"${id ? ` data-id="${esc(id)}"` : ''} data-confirm${extra}>${on ? sure : label}</button>`; };
+const stampText = why => /^(Matched|Same word|Shares)/.test(why || '') ? 'Dupe!' : why ? 'Too close' : 'Struck';
+// After a wrong guess the others get a moment to vote "close enough" before the way on opens.
+// The sniffer reveal likewise waits for everyone's vote, or a minute, whichever comes first.
+const VOTE_WAIT_MS = 15e3, REVEAL_WAIT_MS = 60e3;
+const voteOpened = new Map();
+const voteWaitUntil = (k, ms = VOTE_WAIT_MS) => { if (!voteOpened.has(k)) voteOpened.set(k, Date.now()); return voteOpened.get(k) + ms; };
+// Counts the wait down in place, so the vote button beside it isn't redrawn under the pointer every second.
+// An expired countdown redraws the page once; a screen that still shows it afterwards must not set off another.
+const expired = new Set();
+function tickWaits() {
+  for (const b of document.querySelectorAll('[data-until]')) {
+    const left = Math.ceil((+b.dataset.until - Date.now()) / 1000);
+    if (left <= 0) { if (expired.has(b.dataset.until)) continue; expired.add(b.dataset.until); return render(); }
+    const cd = b.querySelector('.cd'); if (cd) cd.textContent = b.dataset.fmt === 'clock' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : ` (${left})`;
+  }
+}
+setInterval(tickWaits, 250);
+// In a saboteur mode a clue someone struck or kept by hand says who, as evidence for the end-of-game vote.
+const clueCard = (c, opts = {}) => { const k = opts.k || c.id || c.text; return `<div class="clue${c.cancel ? ' out' : ''}${fresh('c' + k)}" style="--i:${opts.i || 0}">
+  <div class="t${fit(c.text)}">${esc(c.text)}</div>${c.cancel ? `<span class="stamp${fresh('s' + k, ' thunk')}">${stampText(c.why)}</span>` : ''}
+  ${opts.by ? `<div class="by">${av(c.by)}${esc(nm(c.by))}</div>` : ''}${c.cancel && c.why ? `<div class="why">${esc(c.why)}</div>` : ''}
+  ${opts.toggle ? `<button class="tog" data-a="toggle" data-id="${esc(c.id)}" aria-label="${c.cancel ? 'Keep' : 'Strike'} ${esc(c.text)}">${c.cancel ? 'Keep it' : 'Strike it'}</button>` : ''}</div>`; };
+// Lettering size for a clue card: smaller for a long word, so it isn't broken across lines.
+function fit(text) { const t = String(text || ''), w = Math.max(0, ...t.split(/\s+/).map(x => x.length)); return w >= 12 ? ' xl' : w >= 9 || t.length > 12 ? ' long' : ''; }
+function steps() {
+  const S = isSniff() ? [['sclues', 'Clues'], ['discuss', 'Discuss'], ['svote', 'Vote'], ['sresult', 'Reveal']]
+    : [['pick', 'Pick'], ['clues', 'Clues'], ['review', 'Compare'], ['guess', 'Guess'], ['result', 'Reveal']];
+  const ph = T.phase === 'sguess' ? 'sresult' : T.phase, i = S.findIndex(s => s[0] === ph); if (i < 0) return '';
+  return `<ol class="steps" aria-label="Round progress">${S.map(([, l], j) => `<li class="${j < i ? 'done' : j === i ? 'now' : ''}"${j === i ? ' aria-current="step"' : ''}><i>${j < i ? '✓' : j + 1}</i><span>${l}</span></li>`).join('')}</ol>`;
+}
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+  const cols = ['#ff4fa3', '#ffffff', '#ffd23f', '#7be0e0', '#a6ffcb', '#ff8a65', '#c3a6ff'];
+  box.innerHTML = Array.from({ length: 70 }, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.floor(Math.random() * cols.length)]};--x:${(Math.random() - .5) * 240}px;--r:${(Math.random() - .5) * 1080}deg;--d:${1.6 + Math.random() * 1.4}s;--w:${Math.random() * .4}s"></i>`).join('');
+  document.body.append(box); setTimeout(() => box.remove(), 3600);
+}
+const celebrated = new Set();
+
+// Header button icons; on phones the buttons show only these, keeping their words for screen readers.
+const ICON_LINK = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>`;
+const ICON_EXIT = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M14 8l4 4-4 4M18 12H9"/></svg>`;
+function renderHeader() {
+  const inTable = mode === 'table' && T;
+  const seated = inTable && members.some(m => m.id === me), inGame = inTable && !['lobby', 'mode', 'over'].includes(T.phase);
+  const h = `<a class="logo" href="#" aria-label="No Dupes home">${LOGO}<span class="lw">${WORDMARK}<small class="tagline">Dupes are bad, Mmmkay?</small></span></a>
+    ${inTable ? `<span class="chip" title="Table code">Table ${esc(code)}</span>` : ''}
+    <span class="sp"></span>
+    ${inTable ? `<button class="btn hbtn" data-a="invite" title="Copy invite">${ICON_LINK}<span>Copy invite</span></button>` : ''}
+    ${!seated ? '' : inGame ? askBtn('leave', 'btn ghost hbtn', `${ICON_EXIT}<span>Leave table</span>`, 'Click again to leave', '', ' title="Leave table"')
+      : `<button class="btn ghost hbtn" data-a="leave" title="Leave table">${ICON_EXIT}<span>Leave table</span></button>`}
+    <button class="btn ghost icon" data-a="sound" aria-label="Sound and music" title="Sound and music" aria-controls="sndp" aria-expanded="${!sndp.hidden}">${SPEAKER(snd.fx || snd.music)}</button>`;
+  if (hdr.innerHTML !== h) hdr.innerHTML = h;
+}
+
+function homeView() {
+  const demo = [['sky', 0, 44, -7, true], ['twinkle', 58, 36, 5, false], ['sky', 26, 61, 3, true]];
+  return `<section class="hero">
+    <div><h1>${WORDMARK}</h1>
+      <p class="lead">A word game for remote teams. One of you guesses a secret word from everyone else’s one-word clues. The catch: if two clues match, both get stamped out.</p>
+      <div class="row"><button class="btn pri" data-a="create" ${busy || !canWrite ? 'disabled' : ''}>Start a new table</button></div>
+      <form class="form" id="joinf" style="margin-top:18px">
+        <input type="text" id="joincode" placeholder="Got a table code? e.g. KQTX" maxlength="8" autocomplete="off" aria-label="Table code">
+        <button class="btn" type="submit">Join</button>
+      </form>
+      ${SERVER ? `<p class="note" style="margin-top:14px">Playing as <b>${esc(SERVER.name())}</b> · <button class="linkbtn" data-a="rename">Change name</button></p>` : ''}
+      ${!canWrite ? `<p class="err">You can look around, but playing needs Contributor access. Ask the page’s owner to share it with you that way.</p>` : ''}
+      ${err ? `<p class="err">${esc(err)}</p>` : ''}
+    </div>
+    <div class="fan" aria-hidden="true">
+      <div class="mystery" style="left:16%;top:0;transform:rotate(-4deg)"><span class="lbl">The mystery word</span><span class="w">star</span></div>
+      ${demo.map(([t, x, y, r, out]) => `<div class="clue${out ? ' out' : ''}" style="left:${x}%;top:${y}%;transform:rotate(${r}deg)"><div class="t">${t}</div>${out ? '<span class="stamp">Dupe!</span>' : ''}</div>`).join('')}
+      <span class="av bot wobble" style="left:84%;top:-4%;background:#7be0e0">${BOT_FACE}</span>
+    </div>
+  </section>
+  <section class="ways" aria-labelledby="waysh"><h2 id="waysh">Three ways to play</h2>
+    <p class="sub">Start a table, then choose one. The room leader can switch modes between games.</p>
+    <div class="wgrid">${Object.entries(MODES).map(([k, m], i) => `<article class="way" style="--i:${i}">${modePic(k)}<div>
+      <h3>${m.name}</h3><p class="wtags">${m.sniff ? `Points · ${SNIFF_MIN}+ players` : `Co-op · ${MIN_PLAYERS}+ players`}</p>
+      <p>${MODE_READY[k] ? m.blurb : 'Not available right now: its list didn’t load.'}</p></div></article>`).join('')}</div>
+  </section>${rulesBlock()}`;
+}
+
+// How to play, for one mode: Classic on the start page, the table's mode at a table, and on the mode screen the mode
+// whose tile is open. Left closed here; render() sets it to rulesOpen, so opening or closing it never changes the HTML.
+function sniffRules() {
+  return [`Gather ${SNIFF_MIN} to 10 people on a Teams call. One person starts a table and pastes the invite in the chat; everyone opens it and takes a seat.`,
+    'The first person at the table is the room leader. They choose the mode, level and number of rounds, start the game, move it on between rounds and can remove players.',
+    'Each round everyone sees a topic and its 16 words. All but one of you also see which word is the secret: the <b>parameter</b>. The one who didn’t get it is the <b>sniffer</b>, and only they know it.',
+    'Take turns, from a random first player, giving a <b>one-word clue</b> that shows you know the parameter without handing it to the sniffer. No repeating a clue that’s been given, in any form, and no saying the word itself.',
+    'The sniffer reads the clues as they come in, works out which word they point to, and tries to blend in.',
+    'After the last clue, talk it over on the call. The vote opens when the 90-second timer runs out, or sooner if the leader opens it.',
+    'Everyone votes for who they think the sniffer is. Votes stay hidden until the reveal, and a tie lets the sniffer get away.',
+    'Caught, and the sniffer gets one guess at the word. Right: the sniffer scores 1. Wrong: everyone else scores 1. Never caught: the sniffer scores 2.',
+    'Play 5, 8 or 10 rounds, with a new sniffer each round. Most points at the end wins.',
+    'A new table starts by choosing a mode, and the leader can change it from the room setup. First time? Choose <b>Start with a practice round</b>: a coach walks everyone through it, and it doesn’t score.'];
+}
+function rulesBlock(k = 'classic') {
+  const m = MODES[k] || MODES.classic, ph = m.phrases, it = ph ? 'phrase' : 'word';
+  const li = m.sniff ? sniffRules() : [
+    `Gather ${m.sniff ? SNIFF_MIN : MIN_PLAYERS} to 10 people on a Teams call. One person starts a table and pastes the invite in the chat; everyone opens it and takes a seat.`,
+    'The first person at the table is the room leader. They choose the mode, level and deck size, start the game, move it on between rounds and can remove players. If the leader drops off for a couple of minutes, the next person to have joined takes over until they’re back.',
+    `Each round one player is the guesser. They pick a number from 1 to 5 without seeing the card, and that card’s ${it}${ph ? ' (up to five words)' : ''} goes to everyone else.`,
+    `Everyone else secretly writes a clue: ${ph ? '<b>up to three words</b>' : '<b>one word</b>'}. No talking about clues on the call!`,
+    ph ? 'Clues are compared: any two that share a word, in any form, are struck out (little words like <i>the</i>, <i>of</i> and <i>not</i> don’t count), and so is any clue that uses a word from the phrase. The clue-givers can strike or keep any clue by hand, for rule breakers like translations or made-up words.'
+      : 'Clues are compared: any that match each other are struck out, including other forms of the same word (run, running, ran), along with ones too close to the mystery word. The clue-givers can strike or keep any clue by hand, for rule breakers like translations or made-up words.',
+    `The guesser sees only the surviving clues and gets one guess, or can pass.${ph ? ' A guess counts if it has the phrase’s words: capitals, <i>a</i>, <i>an</i>, <i>the</i> and plurals don’t matter.' : ' A plural of the word counts too.'}`,
+    'Right: the card is won. Pass: the card is lost. Wrong: that card <em>and</em> the next one are lost. On the final card, a wrong guess gives back a won card.',
+    'Was a wrong guess close enough? The other players can vote to count it. If more than half of them agree, the card is won. Anyone at the table can undo it, and everyone sees who did. After a miss in a real game, Next round waits 15 seconds so everyone has time to vote.',
+    'The deck holds 13 cards by default. Win as many as you can, together.',
+    `Pick a level in the room setup. <b>Easy</b> is everyday ${ph ? 'things and activities' : 'things'}, <b>Medium</b> adds ${ph ? 'sayings, places and events' : 'trickier things, places, jobs and events'}, and <b>Hard</b> brings ${ph ? 'rarer idioms and abstract ideas' : 'abstract ideas and rarer words'}. ${ph ? 'Phrases' : 'Words'} don’t repeat at a table until its level runs out.`,
+    'A new table starts by choosing a mode, and the leader can change it from the room setup. First time? Choose <b>Start with a practice round</b>: a coach walks everyone through each step, and the round doesn’t count.'];
+  return `<details class="rules"><summary>How to play<span class="rmode">${m.name}</span></summary><ol>${li.map(t => `<li>${t}</li>`).join('')}</ol></details>`;
+}
+
+/* ---------- Parameter Sniffing: screens ---------- */
+// The data look: the topic as a query with the secret word as its parameter @p, the 16 words as a results grid,
+// and the clues as a query log. Only people who know the word see @p filled in and its row marked.
+const sqPanel = (title, body) => `<div class="sq"><div class="sqbar"><span class="sqdots" aria-hidden="true"></span><span>${title}</span></div>${body}</div>`;
+const sqQuery = word => `<code class="sqcode"><span class="kw">SELECT</span> word <span class="kw">FROM</span> topics <span class="kw">WHERE</span> topic = <span class="str">'${esc(T.topic)}'</span> <span class="kw">AND</span> word = <span class="prm">@p</span>;<span class="cm"> -- @p = </span>${word == null ? '<span class="nul">NULL</span>' : `<span class="str">'${esc(word)}'</span>`}</code>`;
+const sqGrid = (hit, pick) => `<div class="rs"${pick ? ' role="group" aria-label="Pick the parameter"' : ''}>${T.grid.map((w, i) => { const tag = pick ? 'button' : 'div', on = i === hit;
+  return `<${tag} class="rrow${on ? ' hit' : ''}"${pick ? ` data-a="sguess" data-i="${i}" ${busy ? 'disabled' : ''}` : ''}><span class="rn">${i + 1}</span><span class="rw">${esc(w)}</span>${on ? '<span class="rk">@p</span>' : ''}</${tag}>`; }).join('')}</div>`;
+const sqLog = (list, next) => `<ol class="qlog" aria-label="Clues so far">${list.map(c => `<li><span class="qn">${esc(nm(c.by))}</span><span class="qc">${esc(c.t ?? c.text)}</span></li>`).join('')}${next
+  ? `<li class="qnow"><span class="qn">${esc(nm(next))}</span><span class="qc">${next === me ? 'your turn' : 'typing'}<i class="caret" aria-hidden="true"></i></span></li>` : ''}${!list.length && !next ? '<li class="qe">(0 rows)</li>' : ''}</ol>`;
+// A session id per player, for the vote: the order they sat down in, numbered the way a server numbers sessions.
+const spid = id => 51 + Math.max(0, members.findIndex(m => m.id === id));
+
+function sniffView(L, lname, seated) {
+  const p = T.phase, r = sround(), knows = seated && !r.mine && r.word != null, total = roundsOf(T);
+  const played = T.history.filter(h => !h.practice).length, label = T.practice ? 'Practice round' : `Round ${Math.min(played + (p === 'sresult' || p === 'over' ? 0 : 1), total)} of ${total}`;
+  const join = !seated ? `<p class="note">You’re watching. <button class="btn" data-a="join">Take a seat</button> to play from the next round.</p>` : '';
+  const live = (hit, pick) => sqPanel(`${label} · ${T.grid.length} rows`, sqQuery(knows ? r.word : null) + sqGrid(knows ? r.secret : -1, pick));
+  if (p === 'sclues') {
+    const mineTurn = r.next === me;
+    return `<div><h2 class="phase">${mineTurn ? 'Your turn: one-word clue' : r.next ? `${esc(nm(r.next))} is giving a clue` : 'Clues are in'}</h2><p class="sub">${r.mine
+      ? 'You’re the <b>sniffer</b>: you didn’t get the parameter. Read the others’ clues, work out the word, and blend in.'
+      : knows ? 'Show you know the parameter without handing it to the sniffer. No repeating a clue, and no saying the word itself.' : 'The clues come in one at a time.'}</p></div>
+      ${live()}
+      ${sqLog(r.cur, r.next)}
+      ${mineTurn ? `<form class="form" id="cluef"><input type="text" id="cluein" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Your one-word clue" aria-label="Your one-word clue">
+        <button class="btn pri" type="submit" ${busy ? 'disabled' : ''}>Lock it in</button></form>` : ''}${join}`;
+  }
+  if (p === 'discuss') {
+    const until = voteWaitUntil(`disc-${code}-${r.key}`, DISCUSS_MS);
+    return `<div><h2 class="phase">Who’s sniffing?</h2><p class="sub">Talk it over on the call: whose clue didn’t quite fit? The vote opens by itself when the timer runs out.</p></div>
+      <div class="row">${until > Date.now() ? `<p class="qtimer" data-until="${until}" data-fmt="clock">Vote opens in <b class="cd"></b></p>` : `<p class="qtimer">Opening the vote…</p>`}
+        ${L ? `<button class="btn pri" data-a="sopen" ${busy ? 'disabled' : ''}>Open the vote now</button>` : ''}</div>
+      ${sqLog(r.cur)}${live()}${join}`;
+  }
+  if (p === 'svote') {
+    const votes = sniffVotes(), voters = members.map(m => m.id), mine = votes[me], done = voters.filter(id => votes[id]).length, all = done === voters.length;
+    const until = all ? 0 : voteWaitUntil(`rev-${code}-${r.key}`, REVEAL_WAIT_MS), wait = until > Date.now() ? ` data-until="${until}" title="Giving everyone time to vote"` : '';
+    return `<div><h2 class="phase">KILL the sniffer’s session</h2><p class="sub">Vote for who you think the sniffer is. Nobody sees your vote until the reveal, and you can change it until then. A tie lets the sniffer get away.</p></div>
+      ${seated ? `<div class="suspects" role="group" aria-label="Vote for the sniffer">${r.order.filter(id => id !== me).map(id => `<button class="sus" data-a="svote" data-id="${esc(id)}" aria-pressed="${mine === id}" ${busy ? 'disabled' : ''}>${av(id)}<span>${esc(nm(id))}${members.some(m => m.id === id) ? '' : ' <span class="note">(left)</span>'}<span class="spid">spid ${spid(id)}</span></span></button>`).join('')}</div>` : ''}
+      <p class="note">${done} of ${voters.length} ${voters.length === 1 ? 'person has' : 'people have'} voted.</p>
+      <div class="row">${L ? `<button class="btn pri" data-a="sreveal"${wait} ${busy || wait ? 'disabled' : ''}>Reveal the sniffer${wait ? '<span class="cd"></span>' : ''}</button>`
+        : `<span class="note">Waiting for ${lname} to reveal the sniffer once everyone has voted.</span>`}</div>
+      ${sqLog(r.cur)}${join}`;
+  }
+  if (p === 'sguess') {
+    if (r.mine) return `<div><h2 class="phase">Caught! Name the parameter</h2><p class="sub">One guess: which row is <b>@p</b>? Get it right and you still score.</p></div>
+      ${sqPanel(`${label} · pick one row`, sqQuery(null) + sqGrid(-1, true))}${sqLog(r.cur)}`;
+    return `<div><h2 class="phase">${esc(nm(r.sniffer))} was caught</h2><p class="sub">They get one guess at the parameter. If they name it, they still score.</p></div>${live()}${sqLog(r.cur)}${join}`;
+  }
+  const scores = sniffScores(), board = members.map(m => m.id).concat(Object.keys(scores).filter(id => !members.some(m => m.id === id)))
+    .map(id => [id, scores[id] || 0]).sort((a, b) => b[1] - a[1]);
+  const boardList = `<ol class="board">${board.map(([id, v], i) => `<li class="${i === 0 || v === board[0][1] ? 'top' : ''}"><span class="bn">${av(id)}${esc(nm(id))}</span><span class="pts">${v}</span></li>`).join('')}</ol>`;
+  if (p === 'sresult') {
+    const h = T.history.at(-1) || {}, sn = h.sniffer === me, team = h.outcome === 'team', won = team !== sn, pr = !!h.practice;
+    const votes = Object.entries(h.votes || {}), found = votes.filter(([, t]) => t === h.sniffer).length, last = !pr && played >= total;
+    const head = h.outcome === 'escaped' ? (sn ? 'You got away with it!' : 'The sniffer got away') : h.outcome === 'stole' ? (sn ? 'Caught, but you named it!' : 'Caught, but they named the word') : (sn ? 'Caught!' : 'Sniffer caught!');
+    const pts = pr ? 'Practice rounds don’t score.' : h.outcome === 'team' ? 'Everyone else scores 1.' : `${sn ? 'You score' : `${esc(nm(h.sniffer))} scores`} ${h.outcome === 'escaped' ? 2 : 1}.`;
+    return `<div><h2 class="verdict ${won ? 'correct' : 'wrong'}${fresh('sr' + code + T.game + T.history.length, ' bounce')}">${head}</h2>
+      <p class="said">${sn ? 'You were' : `<b>${esc(nm(h.sniffer))}</b> was`} the sniffer</p>
+      <p class="sub">${found} of ${votes.length} ${votes.length === 1 ? 'vote' : 'votes'} found ${sn ? 'you' : 'them'}. ${h.caught ? (h.guess ? `${sn ? 'You' : 'They'} guessed “${esc(h.guess)}”: ${h.outcome === 'stole' ? 'right' : 'wrong'}.` : `${sn ? 'You' : 'They'} didn’t get to guess.`) : ''} ${pts}</p></div>
+      ${sqPanel(`${pr ? 'Practice round' : `Round ${played} of ${total}`} · the parameter`, sqQuery(h.word) + sqGrid(T.grid.indexOf(h.word)))}
+      <div class="row">${!L ? `<span class="note">Waiting for ${lname} to ${pr ? 'start the real game or another practice round' : last ? 'show the final scores' : 'deal the next round'}.</span>`
+        : pr ? `<button class="btn pri" data-a="snext" ${busy || !sniffReady() ? 'disabled' : ''}>Start the real game</button><button class="btn" data-a="sagain" ${busy || !sniffReady() ? 'disabled' : ''}>Practice another round</button>`
+        : `<button class="btn pri" data-a="snext" ${busy || (!last && !sniffReady()) ? 'disabled' : ''}>${last ? 'Final scores' : 'Next round'}</button>`}
+        ${L ? askBtn('lobby', 'btn ghost', 'Back to the lobby', 'Click again to end this game') : ''}</div>
+      ${!sniffReady() && !last ? `<p class="note">The next round needs at least ${SNIFF_MIN} players. <button class="btn" data-a="invite">Copy invite</button></p>` : ''}
+      <div class="panel"><h2 style="font-size:20px;margin-bottom:8px">The votes</h2><ul class="list">${votes.map(([v, t]) => `<li><b>${esc(nm(v))}</b><span class="note">voted for ${esc(nmLower(t))}</span>${t === h.sniffer ? '<span class="tag ok">Right</span>' : ''}</li>`).join('') || '<li class="note">Nobody voted.</li>'}</ul></div>
+      ${sqLog(h.clues || [])}
+      ${!pr ? `<div class="panel"><h2 style="font-size:20px;margin-bottom:8px">Points so far</h2>${boardList}</div>` : ''}${join}`;
+  }
+  if (p === 'over') {
+    const top = board.length ? board[0][1] : 0, winners = board.filter(([, v]) => v === top && top > 0).map(([id]) => esc(nm(id)));
+    return `<div><h2 class="phase">Final scores</h2><p class="sub">${winners.length > 1 ? `${winners.slice(0, -1).join(', ')} and ${winners.at(-1)} share the win` : winners.length ? `${winners[0]} ${winners[0] === 'You' ? 'win' : 'wins'}` : 'Nobody scored'}, with ${top} ${top === 1 ? 'point' : 'points'}.</p></div>
+      <div class="panel">${boardList}</div>
+      <div class="row">${L ? `<button class="btn pri" data-a="start" ${tooFew() || !sniffReady() || busy ? 'disabled' : ''}>Play again</button><button class="btn" data-a="lobby">Back to the lobby</button>`
+        : `<span class="note">Waiting for ${lname} to deal again or go back to the lobby.</span>`}</div>${join}`;
+  }
+  return '';
+}
+function sniffSide() {
+  const r = sround(), pts = sniffScores(), ld = leader(), votes = T.phase === 'svote' ? sniffVotes() : {}, said = new Set(r.cur.map(c => c.by));
+  const pl = members.map(m => { const id = m.id, turn = T.phase === 'sclues' && r.next === id;
+    const tag = turn ? '<span class="tag g">Turn</span>' : T.phase === 'sclues' && said.has(id) ? '<span class="tag ok">Clue in</span>' : votes[id] ? '<span class="tag ok">Voted</span>' : '';
+    return `<li class="${turn ? 'on' : ''}">${av(id)}<span class="n">${esc(nm(id))}</span>${id === ld ? '<span class="tag lead" title="Room leader: starts the game, moves it on and can remove players">Leader</span>' : ''}${tag}<span class="pts" title="Points">${pts[id] || 0}</span>${ld === me && id !== me ? askBtn('kick', 'x', '×', 'Remove?', id, ` title="Remove ${esc(nm(id))} from the table" aria-label="Remove ${esc(nm(id))}"`) : ''}</li>`; }).join('');
+  const played = T.history.filter(h => !h.practice).length;
+  return `<aside class="side"><div class="panel"><h2>Players · ${members.length}</h2><ul class="pl">${pl}</ul></div>
+    <div class="panel"><h2>${T.practice ? 'Practice round' : T.phase === 'over' ? 'Game over' : `Round ${Math.min(played + (T.phase === 'sresult' ? 0 : 1), roundsOf(T))} of ${roundsOf(T)}`}</h2>
+      <p class="note" style="margin:0">${T.practice ? 'This round doesn’t score.' : 'Catch the sniffer: everyone else scores 1. The sniffer gets away: they score 2. Caught but names the word: they score 1.'}</p></div></aside>`;
+}
+// The practice coach, worded for the sniffer or for everyone else.
+function sniffCoach() {
+  if (!T.practice) return '';
+  const r = sround(), sn = r.mine;
+  const tips = {
+    sclues: sn ? ['You’re the sniffer this round: you didn’t get the parameter, the secret word.', 'Read the clues as they come in, guess which row they point to, and give a clue that fits it.']
+      : ['The marked row is the parameter, the secret word. One of you didn’t get it: the sniffer.', 'Give a one-word clue that shows you know it, but not so obvious that the sniffer can work it out.'],
+    discuss: ['Talk it over on the call: whose clue didn’t quite fit?', 'The vote opens when the timer runs out, or when the leader opens it.'],
+    svote: ['Vote for who you think the sniffer is. Nobody sees your vote until the reveal.'],
+    sguess: sn ? ['You were caught, but you can still score: pick the row you think is the parameter.'] : ['The sniffer was caught. If they can name the word, they still score.'],
+    sresult: ['That’s a round. In the real game points add up over the rounds the leader picked.', 'Ready? Start the real game, or practice once more.'] }[T.phase];
+  if (!tips) return '';
+  return `<div class="coach" role="note"><span class="av bot" aria-hidden="true">${BOT_FACE}</span><span class="ctag">Practice coach</span><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
+}
+
+function sideView(d) {
+  const seated = new Set(members.map(m => m.id));
+  const playing = !['lobby', 'mode'].includes(T.phase);
+  if (isSniff() && playing) return sniffSide();
+  const wrote = new Set(d.cur.map(c => c.by));
+  const ld = leader();
+  const pl = members.map(m => {
+    const id = m.id, isG = playing && T.phase !== 'over' && id === d.guesser;
+    const tag = isG ? '<span class="tag g">Guessing</span>' : (T.phase === 'clues' && wrote.has(id)) ? `<span class="tag ok${fresh('ci' + code + T.game + d.r + id)}">Clue in</span>` : '';
+    return `<li class="${isG ? 'on' : ''}">${av(id)}<span class="n">${esc(nm(id))}</span>${id === ld ? '<span class="tag lead" title="Room leader: starts the game, moves it on and can remove players">Leader</span>' : ''}${tag}${ld === me && id !== me ? askBtn('kick', 'x', '×', 'Remove?', id, ` title="Remove ${esc(nm(id))} from the table" aria-label="Remove ${esc(nm(id))}"`) : ''}</li>`;
+  }).join('') || '<li class="note">Nobody seated yet.</li>';
+  const away = playing ? d.order.filter(id => !seated.has(id)) : [];
+  return `<aside class="side">
+    <div class="panel"><h2>Players · ${members.length}</h2><ul class="pl">${pl}</ul>
+      ${away.length ? `<p class="note">Left the table: ${away.map(id => esc(nm(id))).join(', ')}</p>` : ''}</div>
+    ${playing && T.practice ? `<div class="panel"><h2>Practice round</h2><p class="note" style="margin:0">Nothing counts yet. The ${d.N}-card deck is waiting for the real game.</p></div>`
+    : playing ? `<div class="panel"><h2>Cards won · ${LEVELS[levelOf(T)].name}</h2><div class="row" style="align-items:baseline;gap:8px"><span class="score${fresh('sc' + code + T.game + '-' + d.score, ' bump')}">${d.score}</span><span class="note">of ${d.N} · ${Math.max(0, d.N - d.used)} left in the deck</span></div>
+      <div class="track" style="margin-top:12px">${d.track.map((t, i) => `<span class="dot ${t || (i === d.used && !['over', 'result'].includes(T.phase) ? 'now' : '')}${t ? fresh('dt' + code + T.game + '-' + i + t) : ''}" title="Card ${i + 1}"></span>`).join('')}</div></div>` : ''}
+  </aside>`;
+}
+
+// Step-by-step coaching shown only during practice rounds, worded for each person's role.
+function coach(d) {
+  if (isSniff()) return sniffCoach();
+  if (!T.practice || !(me === d.guesser || d.givers.includes(me))) return '';
+  const isG = me === d.guesser, g = esc(nm(d.guesser)), p = T.phase;
+  const step = { pick: 1, clues: 2, review: 3, guess: 4, result: 5 }[p];
+  const tips = {
+    pick: isG ? [`You’re the guesser this round. Everyone else will see a secret ${noun()} that you can’t.`, `Pick any number. It only decides which of five ${noun()}s your team gets, so it’s pure luck.`]
+      : [`${g} is the guesser this round. As soon as they pick a number, you’ll see a secret ${noun()} that they can’t.`, `Your job will be to help them guess it with ${isPhrases() ? 'a clue of up to three words' : 'a one-word clue'}.`],
+    clues: isG ? ['Your teammates are each writing one clue for your word right now.', 'Chat on the call while you wait, just not about the word or the clues.']
+      : [`Write ${isPhrases() ? '<b>up to three words</b>' : '<b>one word</b>'} that will help ${g} guess <b>${esc(T.word)}</b>.`, isPhrases() ? 'The twist: if a teammate uses any of the same words, both clues get crossed out, and no word from the phrase is allowed.' : 'The twist: if a teammate writes the same clue, both get crossed out. The most obvious clue is the riskiest. Try something helpful but a little unexpected.', 'Keep your clue to yourself. No hints on the call!'],
+    review: isG ? ['Your teammates are checking for dupes: clues that match each other get crossed out before you see anything.', 'Almost your turn.']
+      : [`${isPhrases() ? 'Clues that share a word' : 'Matching clues'} are crossed out automatically. That’s a dupe.`, `Also cross out anything that breaks the rules: the ${noun()} itself, a translation, a deliberate misspelling or a made-up word. Click <b>Keep it</b> if the computer got one wrong.`, `When you agree, show what’s left to ${g}.`],
+    guess: isG ? ['These are the clues that survived. Crossed-out clues are hidden from you.', 'You get one guess. In a real game, a wrong guess costs two cards and passing costs one, so pass if you’re really stuck.']
+      : [`${g} sees only the clues that survived.`, 'Poker faces on camera! No reactions or hints until they guess.'],
+    result: ['That’s a full round. In the real game you play through a deck of cards together, and each correct guess wins one.', 'The guesser role rotates every round, so everyone gets a turn.',
+      isLeader() ? 'Ready? Start the real game, or practice once more so someone else gets to guess.' : `Ready? ${esc(nm(leader()))} can start the real game, or run another practice round so someone else gets to guess.`]
+  }[p];
+  if (!tips) return '';
+  return `<div class="coach" role="note"><span class="av bot" aria-hidden="true">${BOT_FACE}</span><span class="ctag">Practice coach · step ${step} of 5</span><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
+}
+
+function stageView(d) {
+  const isG = me === d.guesser, gName = nm(d.guesser), seated = members.some(m => m.id === me);
+  const inRound = isG || d.givers.includes(me); // seated and playing this round
+  const p = T.phase;
+  if (!seated && (p === 'lobby' || p === 'mode')) return `<h2 class="phase">Table ${esc(code)} is filling up</h2><p class="sub">Take a seat to play. ${members.length} ${members.length === 1 ? 'player is' : 'players are'} here already.</p>
+    <div class="row"><button class="btn pri" data-a="join" ${busy || !canWrite ? 'disabled' : ''}>Take a seat</button></div>`;
+  const lvl = levelOf(T);
+  // The room leader sets up the game, moves it on between rounds and fixes stuck turns; everyone else sees who to ask.
+  const L = isLeader(), lname = esc(nm(leader()));
+  // The mode choice: four tiles; an opened tile shows how its mode plays and, for the leader, Choose this mode.
+  if (p === 'mode') {
+    const cur = T.mode ? modeKey(T) : null;
+    return `<div><h2 class="phase">Choose a mode</h2><p class="sub">${L ? 'Pick how this table plays. Open a mode to see how it works. You can change it later from the room setup.' : `${lname} is choosing how this table plays. Open a mode to read how it works.`}</p></div>
+      <div class="modes">${Object.entries(MODES).map(([k, m]) => {
+        const open = modeOpen === k, off = m.phrases && !phrasesReady;
+        return `<section class="mode${open ? ' open' : ''}"><button class="mhead" id="mh-${k}" data-a="modeInfo" data-id="${k}" aria-expanded="${open}" aria-controls="md-${k}" ${off ? 'disabled' : ''}>
+          ${modePic(k)}<span class="mname">${m.name}${k === cur ? ' <span class="tag">Current</span>' : ''}${m.sniff ? ` <span class="tag">${SNIFF_MIN}+ players</span>` : ''}</span>
+          <span class="mshort">${off ? 'Not available: the phrase list didn’t load.' : m.short}</span></button>
+          <div class="mdetail" id="md-${k}" ${open ? '' : 'hidden'}><ul>${m.detail.map(t => `<li>${t}</li>`).join('')}</ul>
+            ${L ? `<button class="btn pri" data-a="chooseMode" data-id="${k}" ${busy ? 'disabled' : ''}>Choose this mode</button>` : `<p class="note" style="margin:0">Only the room leader can choose. Waiting for ${lname}.</p>`}</div></section>`; }).join('')}</div>`;
+  }
+  if (p === 'lobby') {
+    const n = members.length, mk = modeKey(T), md = MODES[mk], short = md.sniff && !sniffReady(), noStart = tooFew() || short || busy;
+    return `<div><h2 class="phase">Waiting for players</h2><p class="sub">Share the invite in your Teams chat. ${L ? 'You’re the room leader, so you start the game when everyone’s seated.' : `${lname} is the room leader and starts the game when everyone’s seated.`} You need at least ${MIN_PLAYERS} players. New to the game? ${L ? 'Start with' : 'Ask for'} a practice round: it coaches everyone through each step and doesn’t count.</p></div>
+      <div class="row lmode">${modePic(mk)}<div><span class="note">Mode</span><div class="lname">${md.name}</div></div>${L ? `<button class="btn ghost" data-a="changeMode" ${busy ? 'disabled' : ''}>Change mode</button>` : ''}</div>
+      <div class="mystery back"><span class="lbl">Table ${esc(code)} · ${n === 1 ? 'player' : 'players'} seated</span><span class="w">${n}</span></div>
+      <div class="row">${L ? `<button class="btn pri" data-a="practice" ${noStart ? 'disabled' : ''}>Start with a practice round</button>
+        <button class="btn" data-a="start" ${noStart ? 'disabled' : ''}>Skip practice, ${md.sniff ? `play ${roundsOf(T)} rounds` : `deal ${cardsOf(T)} cards`}</button>` : ''}
+        <label class="row" style="gap:8px"><span class="note">Level</span><select id="level" style="width:auto" ${L ? '' : 'disabled'}>${Object.entries(LEVELS).map(([k, l]) => `<option value="${k}" ${k === lvl ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>
+        ${md.sniff ? `<label class="row" style="gap:8px"><span class="note">Rounds</span><select id="rounds" style="width:auto" ${L ? '' : 'disabled'}>${ROUND_COUNTS.map(v => `<option ${v === roundsOf(T) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`
+          : `<label class="row" style="gap:8px"><span class="note">Deck size</span><select id="deck" style="width:auto" ${L ? '' : 'disabled'}>${DECK_SIZES.map(v => `<option ${v === cardsOf(T) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
+        <button class="btn" data-a="invite">Copy invite</button></div>
+      <p class="note">${md.short} ${LEVELS[lvl].name}: ${esc(LEVELS[lvl].blurb.toLowerCase())}. ${md.sniff ? `${Object.keys(TDECKS[lvl]).length} topics at this level. The practice round always uses an easy topic.` : `${Object.keys(deckSet(T)[lvl]).length} ${noun()}s in this deck. Practice rounds always use easy ${noun()}s.`}</p>
+      ${tooFew() ? `<p class="note">${MIN_PLAYERS - n} more to go. Share the invite to bring more people in.</p>`
+        : short ? `<p class="note">${md.name} needs at least ${SNIFF_MIN} players, so the sniffer has people to hide among. ${SNIFF_MIN - n} more to go.</p>` : ''}`;
+  }
+  const join = !seated ? `<p class="note">You’re watching. <button class="btn" data-a="join">Take a seat</button> to join from the next round.</p>`
+    : !inRound ? `<p class="note">You have a seat. You’ll join in from the next round.</p>` : '';
+  if (ROUND_PHASES.includes(p) && tooFew()) {
+    const n = members.length, who = n === 1 && seated ? 'you’re the only one' : n === 1 ? 'only one person is' : n ? `only ${n} are` : 'nobody is';
+    return `<div><h2 class="phase">Game paused</h2><p class="sub">No Dupes needs at least ${MIN_PLAYERS} players, and ${who} seated. ${seated ? 'Invite someone' : 'Take a seat or invite someone'}, and the round picks up where it left off.</p></div>
+      <div class="row">${!seated ? `<button class="btn pri" data-a="join" ${busy || !canWrite ? 'disabled' : ''}>Take a seat</button>` : ''}
+        <button class="btn${seated ? ' pri' : ''}" data-a="invite">Copy invite</button>${L ? askBtn('lobby', 'btn ghost', 'Back to the lobby', 'Click again to end this game') : ''}</div>`;
+  }
+  if (isSniff()) return sniffView(L, lname, seated);
+  // The guesser has left mid-round: the leader passes the turn on.
+  if (ROUND_PHASES.includes(p) && d.guesser && !members.some(m => m.id === d.guesser)) {
+    return `<div><h2 class="phase">${esc(gName)} left the table</h2><p class="sub">They were guessing this round. ${L ? 'Pass the turn to the next player to keep going.' : `Waiting for ${lname} to pass the turn to the next player.`} The round starts again with a fresh pick.</p></div>
+      ${L ? `<div class="row"><button class="btn pri" data-a="handOn" ${busy ? 'disabled' : ''}>Pass the turn on</button></div>` : ''}${join}`;
+  }
+  const cardLbl = T.practice ? 'Practice card' : `Card ${d.card + 1} of ${d.N} · ${LEVELS[lvl].name}`;
+  // The secret on the card: a phrase gets a smaller, balanced size so five words still fit.
+  const ph = isPhrases(), N1 = noun(), wv = w => `<span class="w${ph ? ' ph' : ''}">${esc(w)}</span>`;
+  if (p === 'pick') {
+    if (isG) return `<div><h2 class="phase">You’re guessing!</h2><p class="sub">Pick a number. Your teammates will see that ${N1} on the card; you won’t.</p></div>
+      <div class="mystery back"><span class="lbl">${cardLbl}</span><span class="w">?</span></div>
+      <div class="nums${fresh('nums' + code + T.game + d.r + (T.skip || 0), ' deal')}">${[1, 2, 3, 4, 5].map(i => `<button class="num" style="--i:${i - 1}" data-a="pick" data-i="${i - 1}" ${busy ? 'disabled' : ''} aria-label="Pick number ${i}"><span>${i}</span></button>`).join('')}</div>`;
+    return `<div><h2 class="phase">${esc(gName)} is picking a number</h2><p class="sub">Get ready to think of ${ph ? 'a clue of up to three words' : 'a one-word clue'}.</p></div>
+      <div class="mystery back"><span class="lbl">${cardLbl}</span><span class="w">?</span></div>
+      ${L ? `<div class="row"><button class="btn ghost" data-a="skip">${esc(gName)} is away? Skip their turn</button></div>` : ''}${join}`;
+  }
+  if (p === 'clues') {
+    const done = d.givers.filter(id => d.cur.some(c => c.by === id)).length, tot = d.givers.length;
+    // Comparing early reveals nothing, so a guessing leader can still call it.
+    const stop = `<button class="btn ghost" data-a="review" ${busy ? 'disabled' : ''}>Stop waiting and compare clues</button>`;
+    if (isG || !inRound) return `<div><h2 class="phase">${isG ? 'Your team is writing clues' : 'Clues are being written'}</h2><p class="sub">${done} of ${tot} clues in. ${isG ? 'Close your eyes on the call if you like. No peeking!' : ''}</p></div>
+      <div class="mystery back"><span class="lbl">${isG ? 'Your mystery ' + N1 : 'Mystery ' + N1}</span><span class="w">?</span></div>
+      <div class="clues">${d.givers.map((id, i) => { const ok = d.cur.some(c => c.by === id); return `<div class="clue ${ok ? 'done' + fresh('rd' + code + T.game + d.r + id) : 'blank'}" style="--i:${i}"><div class="t">${ok ? 'Ready' : 'Writing…'}</div><div class="by">${av(id)}${esc(nm(id))}</div></div>`; }).join('')}</div>
+      ${L && done ? `<div class="row">${stop}</div>` : ''}${join}`;
+    const mine = d.cur.find(c => c.by === me);
+    return `<div><h2 class="phase">Write a clue for ${esc(gName)}</h2><p class="sub">${ph ? 'Up to three words, none of them from the phrase. If anyone else uses one of your words, you both get stamped out, so be original.' : 'One word only. If someone else writes the same thing, you both get stamped out, so be original.'}</p></div>
+      <div class="mystery${fresh('w' + code + T.game + d.r + T.word, ' flip')}"><span class="lbl">The mystery ${N1}</span>${wv(T.word)}</div>
+      <form class="form" id="cluef"><input type="text" id="cluein" maxlength="${ph ? 60 : 24}" autocomplete="off" spellcheck="false" placeholder="${ph ? 'Your clue, up to 3 words' : 'Your one-word clue'}" aria-label="${ph ? 'Your clue, up to three words' : 'Your one-word clue'}" value="${esc(mine?.text || '')}">
+        <button class="btn pri" type="submit" ${busy ? 'disabled' : ''}>${mine ? 'Change clue' : 'Lock it in'}</button></form>
+      <p class="note">${mine ? `Locked in: <b>${esc(mine.text)}</b>. ` : ''}${done} of ${tot} clues in.</p>
+      <div class="row">${!d.cur.length ? `<button class="btn ghost" data-a="swap">Nobody knows this ${N1}? Swap it</button>` : ''}
+        ${L && mine ? stop : ''}</div>`;
+  }
+  if (p === 'review') {
+    const j = judged(d);
+    if (isG || !inRound) return `<div><h2 class="phase">Clues are being compared</h2><p class="sub">${isG ? 'Your teammates are checking for dupes. Hang tight.' : 'The clue-givers are checking for dupes.'}</p></div>
+      <div class="mystery back"><span class="lbl">Mystery ${N1}</span><span class="w">?</span></div>${join}`;
+    const live = j.filter(c => !c.cancel).length;
+    return `<div><h2 class="phase">Check for dupes</h2><p class="sub">${ph ? 'Clues that share a word are struck automatically.' : 'Matching clues are struck automatically.'} Strike anything else that breaks the rules, or keep one the computer got wrong. Talk it over without saying the clues out loud.${modeOf(T).sab && !T.practice ? ' Anything you strike or keep shows your name.' : ''}</p></div>
+      <div class="mystery slim"><span class="lbl">The mystery ${N1}</span>${wv(T.word)}</div>
+      <div class="clues">${j.map((c, i) => clueCard(c, { by: true, toggle: true, i })).join('')}</div>
+      <div class="row"><button class="btn pri" data-a="show" ${busy ? 'disabled' : ''}>Show ${live} ${live === 1 ? 'clue' : 'clues'} to ${esc(gName)}</button></div>`;
+  }
+  if (p === 'guess') {
+    const shown = T.shown || [];
+    const cards = shown.length ? shown.map((t, i) => clueCard({ text: t }, { i })).join('') : `<div class="clue blank"><div class="t">No clues survived</div></div>`;
+    if (isG) return `<div><h2 class="phase">Your clues</h2><p class="sub">One guess. A wrong answer costs an extra card, so pass if you’re stumped.</p></div>
+      <div class="clues">${cards}</div>
+      <form class="form" id="guessf"><input type="text" id="guessin" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Your guess" aria-label="Your guess">
+        <button class="btn pri" type="submit" ${busy ? 'disabled' : ''}>Guess</button><button class="btn" type="button" data-a="pass" ${busy ? 'disabled' : ''}>Pass</button></form>`;
+    return `<div><h2 class="phase">${esc(gName)} is guessing</h2><p class="sub">${inRound ? 'Poker faces, everyone.' : ''}</p></div>
+      <div class="mystery slim"><span class="lbl">The mystery ${N1}</span>${wv(T.word)}</div>
+      <div class="clues">${cards}</div>${join}`;
+  }
+  if (p === 'result') {
+    const h = (T.history || [])[(T.history || []).length - 1] || {};
+    const pr = !!h.practice;
+    const msg = pr ? { correct: 'Got it!', wrong: 'Not quite!', pass: 'Passed.' }[h.outcome]
+      : { correct: h.accepted ? 'Close enough. Card won!' : 'Got it! Card won.', wrong: 'Not quite. Two cards lost.', pass: 'Passed. One card lost.' }[h.outcome];
+    const v = closeVotes();
+    const tally = `${v.yes.length} of ${v.need} ${v.need === 1 ? 'vote' : 'votes'} to count it`;
+    const closeUi = h.outcome === 'wrong' && v.voters.length
+      ? (v.canVote ? `<button class="btn" data-a="close" ${busy ? 'disabled' : ''}>${v.mine ? 'Take back my vote' : 'That’s close enough'}</button><span class="note">${tally}</span>`
+        : `<span class="note">${h.by === me ? 'The others can vote that your guess was close enough' : 'Close enough?'}: ${tally}</span>`)
+      : h.accepted && seated ? `<button class="btn ghost" data-a="undoClose" ${busy ? 'disabled' : ''}>Undo: it was wrong</button>` : '';
+    const undone = h.undoneBy && h.outcome === 'wrong' ? `<span class="note">${esc(nm(h.undoneBy))} undid the close-enough win.</span>` : '';
+    // Only other people's votes are worth waiting for, and a practice round doesn't count, so it doesn't wait.
+    const until = !pr && h.outcome === 'wrong' && v.voters.some(id => id !== me) ? voteWaitUntil(code + '-' + v.key) : 0;
+    const wait = until > Date.now() ? ` data-until="${until}" title="Giving everyone a moment to vote on whether it was close enough"` : '';
+    const onward = (a, cls, label, blocked) => `<button class="btn ${cls}" data-a="${a}"${wait} ${busy || blocked || wait ? 'disabled' : ''}>${label}${wait ? '<span class="cd"></span>' : ''}</button>`;
+    const prNote = pr ?` In a real game this ${h.outcome === 'correct' ? 'would win the card' : h.outcome === 'wrong' ? 'would cost two cards' : 'would cost one card'}. Practice rounds don’t count.` : '';
+    return `<div><h2 class="verdict ${esc(h.outcome)}${fresh('vd' + code + T.game + (T.history || []).length + h.outcome + (h.vg || 0), h.outcome === 'correct' ? ' bounce' : h.outcome === 'wrong' ? ' droop' : ' pop')}">${esc(msg || '')}</h2><p class="said">${h.outcome === 'pass' ? `${esc(nm(h.by))} passed.` : `${esc(nm(h.by))} guessed <b>${esc(h.guess)}</b>`}</p>${prNote ? `<p class="sub">${prNote.trim()}</p>` : ''}</div>
+      <div class="mystery${fresh('rv' + code + T.game + (T.history || []).length, h.outcome === 'wrong' ? ' shake' : ' flip')}"><span class="lbl">The ${N1} was</span>${wv(h.word)}</div>
+      <div class="clues">${(h.clues || []).map((c, i) => clueCard({ text: c.t, by: c.by, cancel: c.x, why: c.w }, { by: true, k: 'r' + T.game + (T.history || []).length + '-' + i, i })).join('')}</div>
+      <div class="row">${!L ? `<span class="note">Waiting for ${lname} to ${pr ? 'start the real game or another practice round' : d.used >= d.N ? 'show the final score' : 'start the next round'}.</span>`
+        : pr ? onward('next', 'pri', 'Start the real game', tooFew()) + onward('again', '', 'Practice another round', tooFew())
+        : onward('next', 'pri', d.used >= d.N ? 'See final score' : 'Next round', tooFew() && d.used < d.N)}
+        ${undone}${closeUi}${L ? askBtn('lobby', 'btn ghost', 'Back to the lobby', 'Click again to end this game') : ''}</div>
+      ${tooFew() && (pr || d.used < d.N) ? `<div class="row"><span class="note">The next round needs at least ${MIN_PLAYERS} players.</span><button class="btn" data-a="invite">Copy invite</button></div>` : ''}
+      ${!seated ? join : ''}`;
+  }
+  if (p === 'over') {
+    const s = d.score, f = s / d.N;
+    const line = f >= 1 ? 'A perfect game. Not a single dupe got you.' : f >= .85 ? 'Brilliant. Your team is basically telepathic.' : f >= .65 ? 'Great teamwork. A couple of dupes, but nothing you couldn’t handle.' : f >= .45 ? 'Solid effort. Try thinking a little further off the beaten path.' : f >= .25 ? 'Room to grow. Too many great minds thinking alike!' : 'Ouch. Shake it off and deal again.';
+    const hist = (T.history || []).filter(h => !h.practice).map((h, i) => `<li style="--i:${i}"><b>${esc(h.word)}</b><span class="note">${esc(nm(h.by))}: ${h.outcome === 'pass' ? 'passed' : esc(h.guess)}</span><span class="tag ${h.outcome === 'correct' ? 'ok' : ''}">${h.outcome === 'correct' ? 'Won' : h.outcome === 'pass' ? 'Passed' : 'Missed'}</span></li>`).join('');
+    const head = `<h2 class="phase">Game over</h2><p class="sub">${esc(line)}</p>`;
+    return `<div>${head}</div>
+      <div class="mystery${fresh('over' + code + T.game, ' flip')}"><span class="lbl">Final score · ${LEVELS[lvl].name}</span><span class="w">${s} / ${d.N}</span></div>
+      <div class="row">${L ? `<button class="btn pri" data-a="start" ${tooFew() || busy ? 'disabled' : ''}>Play again</button><button class="btn" data-a="lobby">Back to the lobby</button>`
+        : `<span class="note">Waiting for ${lname} to deal again or go back to the lobby.</span>`}</div>
+      ${!seated ? join : ''}<div class="panel"><h2 style="font-size:20px;margin-bottom:8px">Every card</h2><ul class="list${fresh('ol' + code + T.game, ' stagger')}">${hist}</ul></div>`;
+  }
+  return '';
+}
+
+let lastScreen = '';
+function render() {
+  // Focus survives a redraw: by id, or for buttons without one by what they do and what they're for.
+  const f = document.activeElement, fid = f?.id, ss = f?.selectionStart, se = f?.selectionEnd;
+  const fsel = !fid && f?.dataset?.a ? `[data-a="${CSS.escape(f.dataset.a)}"]` + (f.dataset.id ? `[data-id="${CSS.escape(f.dataset.id)}"]` : '') + (f.dataset.i ? `[data-i="${CSS.escape(f.dataset.i)}"]` : '') : '';
+  renderHeader();
+  const keep = ['cluein', 'guessin', 'joincode', 'namein'].reduce((o, k) => { const el = document.getElementById(k); if (el) o[k] = el.value; return o; }, {});
+  let html;
+  if (mode === 'loading') html = `<div class="load">Setting up the table…</div>`;
+  else if (mode === 'nodb') html = `<div class="load"><h2 class="phase">Can’t reach the game server</h2><p class="sub" style="margin:12px auto">This game keeps the table in sync for everyone, so it has to be opened from the No Dupes server (or from claude.ai while signed in). Check the link, or try again in a moment.</p></div>`;
+  else if (mode === 'nowords') html = `<div class="load"><h2 class="phase">The word list didn’t load</h2><p class="sub" style="margin:12px auto">Reload the page to try again. If you host the game, check that words.js is in the same folder as index.html.</p></div>`;
+  else if (mode === 'name') html = `<section class="panel namebox"><h2 class="phase">What should we call you?</h2>
+      <p class="sub">Your teammates see this name at the table.</p>
+      <form class="form" id="namef" style="margin-top:16px"><input type="text" id="namein" maxlength="24" autocomplete="nickname" placeholder="Your name" aria-label="Your name" value="${esc(SERVER?.name() || '')}">
+        <button class="btn pri" type="submit">Let’s play</button></form>${err ? `<p class="err">${esc(err)}</p>` : ''}</section>`;
+  else if (mode === 'home') html = homeView();
+  else if (!tableLoaded) html = `<div class="load">${stale ? 'Still reaching the table. Check your connection…' : `Finding table ${esc(code)}…`}${err ? `<p class="err">${esc(err)}</p>` : ''}</div>`;
+  else if (!T) html = `<div class="load"><h2 class="phase">No table called ${esc(code)}</h2><p class="sub" style="margin:12px auto">Check the code, or start a new one.</p><p><a class="btn" href="#">Back to the start</a></p></div>`;
+  else {
+    // A table that can't be drawn says so instead of leaving the page frozen on the last good screen.
+    try { const d = derive(); html = `<div class="grid"><section class="stage${fresh('st' + code + T.game + d.r + T.phase, ' enter')}">${steps()}${coach(d)}${stageView(d)}${err ? `<p class="err">${esc(err)}</p>` : ''}</section>${sideView(d)}</div>${rulesBlock(T.phase === 'mode' && modeOpen ? modeOpen : modeKey(T))}`; }
+    catch (e) { console.error(e); html = `<div class="load"><h2 class="phase">Something went wrong at this table</h2><p class="sub" style="margin:12px auto">Reload the page to try again.</p></div>`; }
+  }
+  if (app.dataset.last !== html) {
+    // Read before replacing: a click's toggle event may not have arrived yet.
+    const was = app.querySelector('.rules'); if (was) noteRules(was.open);
+    app.innerHTML = html; app.dataset.last = html;
+    const rules = app.querySelector('.rules'); if (rules) rules.open = rulesOpen;
+    for (const k in keep) { const el = document.getElementById(k); if (el) el.value = keep[k]; }
+    if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { el.setSelectionRange(ss, se); } catch {} } }
+    else if (fsel && !document.contains(f)) document.querySelector(fsel)?.focus();
+    evenTiles();
+  }
+  // A new screen is announced, and with a mouse or trackpad the box to type in is ready without a click.
+  const screen = mode === 'table' && T ? `${code}-${T.game}-${(T.history || []).length}-${T.phase}` : mode;
+  if (screen !== lastScreen) {
+    lastScreen = screen;
+    const h = app.querySelector('h1, h2')?.textContent; if (h) announce(h);
+    if (matchMedia('(pointer: fine)').matches && (!document.activeElement || document.activeElement === document.body)) app.querySelector('#cluein, #guessin')?.focus();
+  }
+  if (mode === 'table' && T && beatFor !== code && members.some(m => m.id === me)) { beatFor = code; beat(); }
+  if (app.querySelector('[data-until]')) queueMicrotask(tickWaits);
+  // A burst of confetti once per won card, and for a strong final score.
+  // In Parameter Sniffing, confetti for whoever won the round, and at the end for the top scorer.
+  if (mode === 'table' && T && isSniff() && ['sresult', 'over'].includes(T.phase)) {
+    const key = code + T.game + '-' + T.history.length + T.phase;
+    if (!celebrated.has(key)) {
+      celebrated.add(key);
+      const h = T.history.at(-1), pts = sniffScores(), top = Math.max(0, ...Object.values(pts));
+      if (T.phase === 'sresult' ? h && (h.outcome === 'team') !== (h.sniffer === me) : top > 0 && pts[me] === top) confetti();
+    }
+  } else if (mode === 'table' && T && ['result', 'over'].includes(T.phase)) {
+    const h = T.history || [], key = code + T.game + '-' + h.length + T.phase;
+    if (!celebrated.has(key)) {
+      celebrated.add(key);
+      if (T.phase === 'result' ? h[h.length - 1]?.outcome === 'correct' : derive().score / derive().N >= .6) confetti();
+    }
+  }
+  queueMicrotask(leaderTick);
+  queueMicrotask(soundEvents);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  sfx(FX.tick);
+  const a = b.dataset.a;
+  // A button that asks first: the first click arms it for a few seconds, a second click goes ahead.
+  if (b.hasAttribute('data-confirm')) {
+    const k = a + ':' + (b.dataset.id || '');
+    if (!isArmed(k)) { armed.key = k; armed.at = Date.now(); render(); setTimeout(render, 4100); return; }
+    armed.key = '';
+  }
+  if (a === 'pick') A.pick(+b.dataset.i);
+  else if (a === 'pass') A.guess(null);
+  else if (a === 'toggle') A.toggle(b.dataset.id);
+  else if (a === 'kick') A.kick(b.dataset.id);
+  else if (a === 'svote') A.svote(b.dataset.id);
+  else if (a === 'sguess') A.sguess(+b.dataset.i);
+  else if (a === 'modeInfo') A.modeInfo(b.dataset.id);
+  else if (a === 'chooseMode') A.chooseMode(b.dataset.id);
+  else if (A[a]) A[a]();
+});
+// toggle doesn't bubble, so it is caught on the way down.
+document.addEventListener('toggle', e => { if (e.target.matches?.('.rules')) noteRules(e.target.open); }, true);
+document.addEventListener('change', e => { if (e.target.id === 'deck') A.cards(+e.target.value); if (e.target.id === 'level') A.level(e.target.value); if (e.target.id === 'rounds') A.rounds(+e.target.value); });
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const id = e.target.id;
+  if (id === 'joinf') { const c = $('#joincode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length >= 4) location.hash = 'table-' + c; else toast('Table codes are 4 letters.'); }
+  if (id === 'cluef') {
+    // One word, or up to three in the phrase modes. Every word is checked on its own.
+    const v = $('#cluein').value.trim().replace(/\s+/g, ' '), many = isPhrases(), words = v.split(' ');
+    if (!v) return toast('Type a clue first.');
+    if (words.length > (many ? 3 : 1)) return toast(many ? 'Three words at most.' : 'Just one word, no spaces.');
+    // A hyphen or dash joins two words into one (big-apple), so it is refused like a space.
+    if (/\p{Pd}/u.test(v)) return toast(many ? 'No hyphens. Use separate words.' : 'Just one word. No hyphens.');
+    if (!words.every(w => /^[\p{L}\p{N}'’]+$/u.test(w))) return toast('Letters and numbers only.');
+    // Capitals inside a word join two words into one (BigApple, bigApple). Only Capitalised or ALL-CAPS words pass.
+    if (words.some(w => w.slice(1) !== w.slice(1).toLowerCase() && w !== w.toUpperCase())) return toast(many ? 'No capitals in the middle of a word: type McDonalds as Mcdonalds.' : 'Just one word. No capitals in the middle: type McDonalds as Mcdonalds.');
+    if (isSniff()) {
+      const r = sround();
+      if (r.cur.some(c => norm(c.text) === norm(v) || sameForms(c.text, v))) return toast('Already said, in some form. Try another clue.');
+      // Only someone who knows the word is stopped from saying it: refusing the sniffer would tell them the word.
+      if (!r.mine && r.word && (norm(v) === norm(r.word) || sameForms(v, r.word))) return toast('That’s the word itself. Give a clue instead.');
+      return A.sclue(v);
+    }
+    A.clue(v);
+  }
+  if (id === 'guessf') { const v = $('#guessin').value.trim(); if (!v) return toast('Type a guess, or pass.'); A.guess(v); }
+  if (id === 'namef') {
+    const v = $('#namein').value.trim().replace(/\s+/g, ' ').slice(0, 24);
+    if (!v) return toast('Type a name first.');
+    err = ''; mode = 'loading'; render();
+    SERVER.setName(v).then(() => route(), () => { mode = 'name'; err = 'Couldn’t reach the server. Give it another try.'; render(); });
+  }
+});
+window.addEventListener('hashchange', route);
+
+/* ---------- boot ---------- */
+(async () => {
+  if (Object.values(DECKS).some(d => Object.keys(d).length < 100)) { mode = 'nowords'; return render(); }
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  // On claude.ai the page uses Claude's storage; on its own server it uses server.js.
+  const info = window.claude?.use ? null : await findServer();
+  const cl = window.claude?.use ? window.claude : info ? serverBackend(info) : local ? mockClaude() : null;
+  if (!cl) { mode = 'nodb'; return render(); }
+  const get = n => Promise.resolve(cl.use(n)).catch(() => null);
+  [db, user, room] = await Promise.all([get('db'), get('user'), get('room')]);
+  if (!db) { mode = 'nodb'; return render(); }
+  me = user ? await user.id() : null;
+  if (!me) { mode = 'nodb'; return render(); }
+  try { const w = await user.can?.('data.write'); canWrite = w !== false; } catch {}
+  if (room) { try { room.on('poke', m => { const c = m?.c ?? m?.data?.c; if (c === code) refresh(); }); } catch {} }
+  if (SERVER) {
+    const n = SERVER.name();
+    if (!n) { mode = 'name'; return render(); }
+    SERVER.setName(n).catch(() => {});
+  }
+  route();
+})();
+}
+</script>
+</body>
+</html>
