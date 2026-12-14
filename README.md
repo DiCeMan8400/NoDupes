@@ -82,6 +82,20 @@ Put it behind your usual proxy (nginx, IIS with ARR, Caddy, Azure Front Door) an
 - The game can live at the site root or under a sub-path such as `https://games.example.com/no-dupes/`. Under a sub-path, make sure the URL ends in a slash.
 - Set `TRUST_PROXY` to the number of proxies in front of the server (usually `1`) so rate limits apply per player rather than per proxy. The server reads the player's address that many entries from the end of `X-Forwarded-For`, the part your own proxies wrote.
 
+### Shared password
+
+Set `NODUPES_PASSWORD` in the hosting provider's secret environment settings. Players enter the username `nodupes` and that shared password when their browser prompts them. The page, game API and live updates require it; `/api/health` stays public for health checks. The server limits failed sign-in attempts per address. Set `TRUST_PROXY` only after confirming the host's proxy setup, so players are not all treated as one address.
+
+Use HTTPS for the entire site: HTTP Basic authentication sends the password with requests and needs TLS to protect it. Browsers may remember credentials until closed. Changing the password revokes the old credentials. This is a shared gate, not individual player accounts or protection against other people who know the password. Without `NODUPES_PASSWORD`, local development is open; with `NODE_ENV=production`, the server refuses to start without it.
+
+### Render and Squarespace
+
+Create a Render **Web Service** connected to this repository and deploy the branch containing the password gate. Use Node, build command `npm install`, start command `npm start`, and health check path `/api/health`. Set `NODE_ENV=production` and set `NODUPES_PASSWORD` privately in Render. Use one instance. Do not set `PFX_PATH`: Render terminates HTTPS. The server listens on Render's `PORT` automatically.
+
+For saved tables to survive restarts and deployments, attach a persistent disk to an eligible paid service and set `DATA_DIR` to its mount path, for example `/var/data`. Without a disk, saved tables can disappear on restart or redeploy. Confirm Render's proxy behavior before setting `TRUST_PROXY`; the correct value matters for the per-address login limit.
+
+In Render, add `nodupes.terrafield.org` as a custom domain. In Squarespace DNS, add a CNAME with host `nodupes` and target set to the **actual Render service hostname** shown in Render (for example, `your-service.onrender.com`). Leave other records alone. Complete Render's domain verification and wait for its TLS certificate before sharing the HTTPS URL. The target is specific to this new service; do not reuse another app's hostname.
+
 ## Settings
 
 All optional, set as environment variables:
@@ -96,6 +110,7 @@ All optional, set as environment variables:
 | `TABLE_TTL_DAYS` | `7` | Tables nobody has touched for this long are deleted |
 | `MAX_TABLES` | `5000` | Most tables kept at once |
 | `TRUST_PROXY` | off | Number of proxies in front of the server |
+| `NODUPES_PASSWORD` | none | Shared password for the `nodupes` username; required when `NODE_ENV=production` |
 
 ## Tests
 
@@ -118,7 +133,7 @@ node tests/smoke-live.mjs <msedge.exe> .scratch/edge <url>             # a deplo
 
 ## Things to know
 
-- **No sign-in.** Players type a name and the browser remembers it. Anyone who can reach the server can create or join a table, so host it where only your team can reach it (an internal network, a VPN, or behind a single sign-on proxy).
+- **Shared access.** Players who know the shared password can create or join tables; they type a display name that the browser remembers. The game does not enforce individual identities or keep table secrets from other players.
 - **Storage** is one JSON file in `DATA_DIR`, written a moment after each change. Run a single instance, because live updates are held in memory.
 - **Decks.** Each line of `words.js` is `word:clue,clue,clue`. The game plays the word; the three clues beside it only show that the word can be clued in one word. `tests/check-topics.mjs` and `tests/check-phrases-page.mjs` check the other two decks with the page's own matching rules; run them after any edit.
 - **Fonts** load from Google Fonts. Without internet access the game falls back to system fonts and still works.
