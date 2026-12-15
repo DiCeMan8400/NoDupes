@@ -1,7 +1,6 @@
 // No Dupes game server.
 // Serves the game page and keeps every table in sync between players.
-// Needs Node.js 18 or newer. The only optional package is @anthropic-ai/sdk,
-// which lets the bots think with Claude; without it they use a built-in word list.
+// Needs Node.js 18 or newer. The optional @anthropic-ai/sdk supports the AI endpoints.
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
@@ -367,7 +366,7 @@ sweep();
 setInterval(sweep, 3600e3).unref();
 server.listen(PORT, HOST, () => {
   console.log(`No Dupes is running at ${TLS ? 'https' : 'http'}://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/`);
-  console.log(claude ? `Bots think with Claude (${MODEL}).` : `Bots use the built-in word list (${aiReason}).`);
+  console.log(claude ? `Optional AI endpoints available (${MODEL}).` : `Optional AI endpoints unavailable (${aiReason}).`);
 });
 const shutdown = () => { for (const s of streams.values()) for (const r of s) r.end(); server.close(); clearTimeout(saveTimer); saveTimer = null;
   const body = JSON.stringify({ docs: Object.fromEntries(docs), users: Object.fromEntries(users), touched: Object.fromEntries(touched) });

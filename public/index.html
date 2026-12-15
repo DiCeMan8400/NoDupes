@@ -267,7 +267,7 @@ header .btn.ghost.armed{border-color:#ffc6d1;color:#ffc6d1}
 .list li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1.5px dashed color-mix(in srgb,var(--line) 35%,transparent);padding:6px 0}
 .list b{font-family:"Bowlby One",sans-serif;font-weight:400}
 .load{padding:80px 0;text-align:center;font-size:20px}
-.namebox{max-width:640px;margin:56px auto}.avatar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;margin:16px 0}.avatar-choice{display:grid;place-items:center;gap:4px;padding:8px 3px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--cardInk);cursor:pointer}.avatar-choice[aria-pressed="true"]{outline:3px solid var(--acc);outline-offset:1px}.avatar-choice .face{font-size:30px;line-height:1.2;width:38px;height:38px}.avatar-choice svg,.avatar-face svg{width:100%;height:100%;display:block}.avatar-choice small{font-size:11px;line-height:1.1}.av.avatar-face{font-size:24px}.clue .by .av.avatar-face{font-size:13px}
+.namebox{max-width:640px;margin:56px auto}.avatar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;margin:16px 0}.avatar-choice{display:grid;place-items:center;gap:4px;padding:8px 3px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--cardInk);cursor:pointer}.avatar-choice[aria-pressed="true"]{outline:3px solid var(--acc);outline-offset:1px}.avatar-choice .face{width:58px;height:58px}.avatar-choice svg,.avatar-face svg{width:100%;height:100%;display:block}.hbtn .av{width:30px;height:30px}.av.avatar-face{font-size:24px}.clue .by .av.avatar-face{font-size:13px}
 .linkbtn{background:none;border:0;padding:0;min-height:24px;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}
 .confetti i{position:absolute;top:-16px;width:10px;height:15px;border-radius:2px;animation:fall var(--d) cubic-bezier(.25,.6,.45,1) var(--w) forwards}
@@ -344,6 +344,7 @@ header .btn.ghost.armed{border-color:#ffc6d1;color:#ffc6d1}
 /* phones: the header keeps to one row (icon buttons, no wordmark at a table), the round tracker names only the
    current step, the card is shorter, and the practice coach drops below the round so the clue box stays in view */
 @media(max-width:600px){header,#hdr{gap:8px}header{padding:10px 16px}header .hbtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  header .hbtn .av{position:static;width:30px;height:30px;clip-path:none;white-space:normal}
   header .hbtn{padding:9px 11px}header .hbtn.armed span{position:static;width:auto;height:auto;clip-path:none}header:has(.chip) .logo span{display:none}.chip{padding:4px 9px;font-size:13px}
   .steps{flex-wrap:nowrap}.steps li:not(.now) span{display:none}.steps li:not(.now){padding:3px}
   .mystery:not(.slim){aspect-ratio:2/1;padding:16px}.stage>.coach{order:9}
@@ -369,6 +370,7 @@ header .btn.ghost.armed{border-color:#ffc6d1;color:#ffc6d1}
 <script src="words.js?v=2"></script>
 <script src="phrases.js?v=1"></script>
 <script src="topics.js?v=1"></script>
+<script src="avatars.js?v=1"></script>
 <script>
 {
 // Link people open; filled in after publishing so invites carry the real address.
@@ -425,6 +427,10 @@ const tooFew = () => members.length < MIN_PLAYERS;
 // Parameter Sniffing needs enough people for the sniffer to hide among, and gives the table time to talk.
 const SNIFF_MIN = 4, DISCUSS_MS = 90e3;
 const sniffReady = () => members.length >= SNIFF_MIN;
+const BOT_NAMES = ['Byte', 'Bloop', 'Zip', 'Widget', 'Noodle', 'Pixel'];
+const botId = i => `bot-${i}`;
+const isBot = id => /^bot-[0-5]$/.test(String(id));
+const botIndex = id => Number(String(id).slice(4));
 // Who the sniffer is, and which word is the parameter, travel through the shared table scrambled so they can't be
 // read at a glance, tied to the round they belong to. Like the mystery word, they can still be dug out by someone
 // determined: nothing on the table is truly secret.
@@ -498,18 +504,33 @@ const keyWords = s => wordsOf(s).filter(w => !STOP.has(w));
 // so "the ball is in your court" matches "ball's in your court" and "devils advocate" matches "devil's advocate".
 const phraseKey = s => wordsOf(String(s || '').replace(/['’]s\b/gi, '')).filter(w => !['a', 'an', 'the', 'is'].includes(w)).map(norm).join(' ');
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const portrait = (bg, skin, hair, detail, eyes = '<circle cx="15" cy="18" r="1.8"/><circle cx="25" cy="18" r="1.8"/>') => `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="${bg}"/><path d="M7 30q13-8 26 0l3 10H4Z" fill="${detail}"/><path d="M9 13Q8 4 20 5t11 8v9q-1 9-11 9T9 22Z" fill="${skin}" stroke="#222" stroke-width="1.5"/>${hair}<g fill="#222">${eyes}</g><path d="M16 24q4 3 8 0" fill="none" stroke="#222" stroke-width="1.5"/></svg>`;
-const CHARACTER_AVATARS = [
-  ['louise', portrait('#9cd6a1','#f7cfad','<path d="M8 16Q5 6 12 8L10 0h4l5 8h3l5-8h4l-2 9q5 3 3 8l-3-4H11Z" fill="#f38cb4" stroke="#222" stroke-width="1"/>','#77b868'), 'Louise'],
-  ['tina', portrait('#dceca1','#f5c9a5','<path d="M7 23V13Q7 4 20 5t13 8v13h-4V13H11v13H7Z" fill="#272326"/>','#9acced','<circle cx="15" cy="18" r="4" fill="none" stroke="#222" stroke-width="1.5"/><circle cx="25" cy="18" r="4" fill="none" stroke="#222" stroke-width="1.5"/><path d="M19 18h2" stroke="#222"/><circle cx="15" cy="18" r="1"/><circle cx="25" cy="18" r="1"/>'), 'Tina'],
-  ['bob', portrait('#f0c980','#e8bd99','<path d="M9 15Q7 4 20 5t11 10l-3-4H12Z" fill="#302626"/><path d="M12 24q4-4 8-1 4-3 8 1-4 4-8 2-4 2-8-2" fill="#302626"/>','#f3f0df'), 'Bob'],
-  ['charlie', portrait('#f2b6bf','#fbe5d7','<path d="M6 28V14Q6 3 20 3t14 11v14h-5V13L19 8l-8 5v15Z" fill="#f6df91" stroke="#5a4142" stroke-width="1"/><circle cx="12" cy="22" r="2" fill="#e4777d"/><circle cx="28" cy="22" r="2" fill="#e4777d"/>','#c3323e'), 'Charlie'],
-  ['vaggie', portrait('#cbbbdc','#d6c7ce','<path d="M5 30V15Q5 3 20 4t15 11v15h-5V14L15 8l-5 8v14Z" fill="#e8e4ed" stroke="#63546d" stroke-width="1"/><path d="M24 14l5 5m0-5-5 5" stroke="#c43f5a" stroke-width="2"/>','#6c607c'), 'Vaggie'],
-  ['niffty', portrait('#ef9c90','#f8dfbe','<path d="M8 16Q5 4 20 4t13 12l-7-6-3 5-4-5-4 5-3-3Z" fill="#e83f40"/>','#efcf72','<ellipse cx="20" cy="18" rx="5" ry="5" fill="white" stroke="#222"/><circle cx="20" cy="18" r="2.4" fill="#d83b36"/>'), 'Niffty']
-];
-const AVATARS = [['frog','🐸','Frog'],['robot','🤖','Robot'],['alien','👽','Alien'],['clown','🤡','Clown'],['ghost','👻','Ghost'],['poop','💩','Poop'],['monkey','🐵','Monkey'],['unicorn','🦄','Unicorn'],['chicken','🐔','Chicken'],['cow','🐮','Cow'],['pig','🐷','Pig'],['sans','<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="#64a8ee"/><path d="M5 34q2-9 15-9t15 9v6H5" fill="#2466ad"/><path d="M8 12Q8 3 20 4t12 8v8q-1 8-12 8T8 20Z" fill="white" stroke="#111" stroke-width="2"/><ellipse cx="15" cy="15" rx="3" ry="4"/><ellipse cx="25" cy="15" rx="3" ry="4"/><path d="M12 22q8 6 16 0M15 22v3m5-2v3m5-4v3" fill="none" stroke="#111" stroke-width="1.5"/></svg>','Sans'],['papyrus','<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="#f7a83c"/><path d="M7 34l13-8 13 8v6H7" fill="#eee"/><path d="M5 29h29l-7 7-17-2Z" fill="#db3434"/><path d="M9 10Q10 3 20 4t11 6l-2 13-9 5-9-5Z" fill="white" stroke="#111" stroke-width="2"/><path d="M12 12l6 3-5 3m15-6-6 3 5 3M13 22q7 5 14 0" fill="none" stroke="#111" stroke-width="2"/></svg>','Papyrus'],['toriel','<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="#a991d7"/><path d="M6 13 3 4l10 5M34 13l3-9-10 5" fill="#fff" stroke="#29202d" stroke-width="2"/><path d="M9 14Q9 5 20 6t11 8v9q-2 7-11 7T9 23Z" fill="#fff" stroke="#29202d" stroke-width="2"/><path d="M11 32q9-5 18 0l4 8H7Z" fill="#694ba2"/><circle cx="15" cy="17" r="2"/><circle cx="25" cy="17" r="2"/><path d="M16 23q4 3 8 0" fill="none" stroke="#29202d" stroke-width="1.5"/></svg>','Toriel'], ...CHARACTER_AVATARS];
+// Bots use the sample clues in the decks and do not need an AI service.
+function botCandidates(word, phrases = false) {
+  return (phrases ? PDICT : DICT)[word] || [];
+}
+function botClue(word, phrases, index, used = []) {
+  const forbidden = new Set(used.map(norm));
+  const candidates = botCandidates(word, phrases).filter(c => {
+    const pieces = wordsOf(c), target = wordsOf(word);
+    return pieces.length && pieces.length <= (phrases ? 3 : 1) && !forbidden.has(norm(c)) && !used.some(u => sameForms(u, c)) &&
+      !pieces.some(a => target.some(b => sameForms(a, b) || (b.length >= 4 && a.includes(b)) || (a.length >= 4 && b.includes(a))));
+  });
+  if (candidates.length) return candidates[index < candidates.length ? index : 0];
+  return ['curious', 'notable', 'peculiar', 'remarkable', 'interesting', 'unusual', 'strange', 'mysterious']
+    .find(c => !used.some(u => sameForms(u, c)) && !wordsOf(word).some(w => sameForms(w, c) || (w.length >= 4 && c.includes(w)) || (c.length >= 4 && w.includes(c)))) || '';
+}
+function botGuessFromClues(shown, deck) {
+  if (!shown.length) return null;
+  const score = word => (deck[word] || []).reduce((n, hint) => n + shown.filter(clue => {
+    const a = keyWords(hint), b = keyWords(clue);
+    return a.some(x => b.some(y => sameForms(x, y)));
+  }).length, 0);
+  const ranked = Object.keys(deck).map(word => ({ word, score: score(word) })).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+  return ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score) ? ranked[0].word : null;
+}
+const AVATARS = window.NODUPES_AVATARS || [];
 const AVATAR_KEY = 'nodupes-avatar';
-let selectedAvatar = localStorage.getItem(AVATAR_KEY) || '';
+let selectedAvatar = localStorage.getItem(AVATAR_KEY) || 'frog';
 const avatarFace = id => AVATARS.find(a => a[0] === id)?.[1] || '';
 const PAL = ['#ff8a65','#7ed6a5','#8fb3ff','#f6a6ff','#ffe066','#7be0e0','#ffb86b','#c3a6ff'];
 const hue = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; };
@@ -675,7 +696,7 @@ function closeVotes() {
   const hist = T.history || [], h = hist[hist.length - 1];
   if (!h) return null;
   const played = roundKey(hist.length - 1), key = `${T.game}-${hist.length}-${h.vg || 0}`;
-  const voters = members.filter(m => m.id !== h.by && m.wait !== played).map(m => m.id);
+  const voters = members.filter(m => !m.bot && m.id !== h.by && m.wait !== played).map(m => m.id);
   const yes = members.filter(m => voters.includes(m.id) && m.close === key).map(m => m.id);
   return { h, key, voters, yes, need: Math.floor(voters.length / 2) + 1, mine: yes.includes(me), canVote: voters.includes(me) };
 }
@@ -695,7 +716,10 @@ function sround() {
 // This deal's votes, voter -> suspect, read from the seats of people still seated, as close-enough votes are.
 function sniffVotes() {
   const pre = dealKey() + ':';
-  return Object.fromEntries(members.filter(m => String(m.sv || '').startsWith(pre)).map(m => [m.id, String(m.sv).slice(pre.length)]));
+  const eligible = new Set(sround().turns);
+  const human = Object.fromEntries(members.filter(m => eligible.has(m.id) && String(m.sv || '').startsWith(pre)).map(m => [m.id, String(m.sv).slice(pre.length)]));
+  const bots = Object.fromEntries(Object.entries(T.botVotesKey === dealKey() ? T.botVotes || {} : {}).filter(([id]) => eligible.has(id)));
+  return { ...human, ...bots };
 }
 // Points so far: each real round's points, added up.
 function sniffScores() {
@@ -703,10 +727,10 @@ function sniffScores() {
   for (const h of T.history) if (!h.practice) for (const [id, v] of Object.entries(h.points)) pts[id] = (pts[id] || 0) + (Number(v) || 0);
   return pts;
 }
-const nm = id => id === me ? 'You' : (names[id] || 'Someone');
-const nmLower = id => id === me ? 'you' : (names[id] || 'someone');
+const nm = id => id === me ? 'You' : (isBot(id) ? BOT_NAMES[botIndex(id)] : names[id] || 'Someone');
+const nmLower = id => id === me ? 'you' : (isBot(id) ? BOT_NAMES[botIndex(id)] : names[id] || 'someone');
 async function resolveNames(ids) {
-  const miss = ids.filter(i => i && i !== me && !names[i]);
+  const miss = ids.filter(i => i && i !== me && !isBot(i) && !names[i]);
   if (!miss.length || !user?.profiles) return;
   try { const ps = await user.profiles(miss); let ch = false; for (const i of miss) { const n = ps?.[i]?.name || ''; if (n) { names[i] = n; ch = true; } } if (ch) render(); } catch {}
 }
@@ -723,12 +747,15 @@ function onTable(s) {
   if (was && T && isSniff() && was.game === T.game && was.history.length === T.history.length && was.deal !== T.deal) toast('Someone left mid-round, so the round has been dealt again.');
   render();
 }
-// The game is people only: a seat marked as a bot is ignored, and the leader's page removes it.
 function onMembers(s) {
   const all = s.docs.map(d => ({ id: d.id, ...d.data() }));
-  members = all.filter(m => !m.bot).sort((a, b) => (a.joined || 0) - (b.joined || 0));
+  const people = all.filter(m => !m.bot && !isBot(m.id)).sort((a, b) => (a.joined || 0) - (b.joined || 0));
+  const bots = Array.from({ length: people.length ? Math.min(BOT_NAMES.length, Math.max(0, 7 - people.length)) : 0 }, (_, i) => {
+    const id = botId(i), mid = T && ROUND_PHASES.includes(T.phase) && !T.order.includes(id);
+    return { id, bot: true, ...(mid ? { wait: roundKey(T.history.length) } : {}) };
+  });
+  members = people.concat(bots);
   noteBeats();
-  if (isLeader()) for (const m of all) if (m.bot) mref(m.id).delete().catch(() => {});
   resolveNames(members.map(m => m.id)); render();
 }
 function onClues(s) { clues = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => typeof c.text === 'string'); resolveNames(clues.map(c => c.by)); render(); }
@@ -1298,7 +1325,7 @@ const A = {
     if (r.turns.every(id => id === me || r.cur.some(c => c.by === id))) { const now = (await tref().get()).data(); if (now?.phase === 'sclues' && now.deal === T.deal) await tref().update({ phase: 'discuss' }); } }),
   sopen: lead(() => act(async () => { if ((await tref().get()).data()?.phase !== 'discuss') return; return tref().update({ phase: 'svote' }); })),
   // A vote lives on the voter's own seat, so two people voting at once can't overwrite each other.
-  svote: id => act(() => { const r = sround(); if (T.phase !== 'svote' || id === me || !r.order.includes(id) || !members.some(m => m.id === me)) return;
+  svote: id => act(() => { const r = sround(); if (T.phase !== 'svote' || id === me || !r.turns.includes(id) || !r.turns.includes(me)) return;
     return mref(me).update({ sv: `${r.key}:${id}` }); }),
   // Caught only with the most votes outright: a tie lets the sniffer get away. A caught sniffer who is still here
   // gets one guess at the word.
@@ -1351,16 +1378,89 @@ let beatFor = null;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
 // The room leader is the first person seated who is still here. They run the table and their page counts
 // close-enough votes, so a closed laptop hands both to the next person in line until it comes back.
-const leader = () => (members.find(m => isHere(m.id)) || members[0])?.id || null;
+const leader = () => (members.find(m => !m.bot && isHere(m.id)) || members.find(m => !m.bot))?.id || null;
 const isLeader = () => leader() === me;
 
 // Called after every render: jobs the leader's page does for the whole table, each once.
 const leaderDone = new Set();
 function leaderTick() {
   if (mode !== 'table' || !T || !db || busy || !isLeader()) return;
+  if (botTick()) return;
   if (isSniff()) return sniffTick();
   if (T.phase === 'clues') return cluesAllIn();
   if (T.phase === 'result') return countCloseVotes();
+}
+// One leader drives bot turns, rechecking the round before writing a move.
+let botWorking = false;
+function botTick() {
+  if (botWorking || tooFew()) return false;
+  const phase = T.phase, game = T.game, round = T.history.length, deal = T.deal, d = derive();
+  const r = isSniff() ? sround() : null;
+  let job = null;
+  if (!r && ROUND_PHASES.includes(phase) && isBot(d.guesser) && !members.some(m => m.id === d.guesser)) {
+    job = () => handOn();
+  } else if (!r && phase === 'pick' && isBot(d.guesser)) {
+    job = async () => { const i = botIndex(d.guesser) % 5; await tref().update({ pick: i, word: cardWord(i), phase: 'clues' }); };
+  } else if (!r && phase === 'clues') {
+    const id = d.givers.find(x => isBot(x) && !d.cur.some(c => c.by === x));
+    if (id) job = async () => {
+      const text = botClue(T.word, isPhrases(), botIndex(id)) || 'mystery';
+      await writeClue(id, text);
+    };
+  } else if (!r && phase === 'review' && d.givers.length && d.givers.every(isBot)) {
+    job = async () => {
+      const s = await db.collection('tables/' + code + '/clues').get();
+      clues = s.docs.map(x => ({ id: x.id, ...x.data() })).filter(c => typeof c.text === 'string');
+      await tref().update({ phase: 'guess', shown: shuffle(judged(derive()).filter(c => !c.cancel).map(c => c.text)) });
+    };
+  } else if (!r && phase === 'guess' && isBot(d.guesser)) {
+    job = () => submitGuess(d.guesser, botGuessFromClues(T.shown || [], deckSet(T)[levelOf(T)]));
+  } else if (r && phase === 'sclues' && isBot(r.next)) {
+    job = async () => {
+      const id = r.next, seen = r.cur.map(c => c.text);
+      const guessed = botGuessFromClues(seen, Object.fromEntries(T.grid.map(w => [w, DICT[w] || []])));
+      const word = id === r.sniffer ? guessed : r.word;
+      const spare = ['perhaps', 'curious', 'mystery', 'interesting', 'notable', 'remarkable', 'unusual'];
+      const topic = keyWords(T.topic).find(w => !seen.some(x => sameForms(x, w)) && !sameForms(w, word || ''));
+      const text = (botCandidates(word).length ? botClue(word, false, botIndex(id), seen) : topic) || spare.find(w => !seen.some(x => sameForms(x, w)) && !sameForms(w, word || '')) || 'unknown';
+      await db.doc(`tables/${code}/clues/${T.game}-${r.r}-${T.deal}-${id}`).set({ game: T.game, round: r.r, deal: T.deal, by: id, text, i: r.cur.length });
+    };
+  } else if (r && phase === 'svote') {
+    const votes = sniffVotes(), id = r.turns.find(x => isBot(x) && !votes[x]);
+    if (id) job = async () => {
+      const options = r.turns.filter(x => x !== id);
+      if (!options.length) return;
+      const deck = Object.fromEntries(T.grid.map(w => [w, DICT[w] || []]));
+      const known = id === r.sniffer ? botGuessFromClues(r.cur.filter(c => c.by !== id).map(c => c.text), deck) : r.word;
+      const hints = botCandidates(known).flatMap(keyWords);
+      const ranked = shuffle(options).map(target => {
+        const clue = r.cur.find(c => c.by === target)?.text || '';
+        const score = keyWords(clue).filter(w => hints.some(h => sameForms(w, h))).length;
+        return { target, score };
+      }).sort((a, b) => a.score - b.score);
+      const target = ranked[0].target;
+      const current = (await tref().get()).data();
+      const saved = current.botVotesKey === r.key ? current.botVotes || {} : {};
+      await tref().update({ botVotesKey: r.key, botVotes: { ...saved, [id]: target } });
+    };
+  } else if (r && phase === 'sguess' && isBot(r.sniffer)) {
+    job = () => {
+      const deck = Object.fromEntries(T.grid.map(w => [w, DICT[w] || []]));
+      const guessed = botGuessFromClues(r.cur.filter(c => c.by !== r.sniffer).map(c => c.text), deck);
+      const i = guessed ? T.grid.indexOf(guessed) : botIndex(r.sniffer) % T.grid.length;
+      return finishRound(r, T.votes, true, i);
+    };
+  }
+  if (!job) return false;
+  botWorking = true;
+  setTimeout(async () => {
+    try {
+      const now = (await tref().get()).data();
+      if (isLeader() && now?.phase === phase && now.game === game && (now.history || []).length === round && (now.deal || 0) === deal) await job();
+    } catch (e) { console.error(e); }
+    finally { botWorking = false; render(); }
+  }, 500);
+  return true;
 }
 // Once every clue-giver has a clue in, the round moves on to comparing. Writing the last clue usually does that,
 // but the last one can also arrive by someone leaving, and then only this catches it.
@@ -1406,7 +1506,7 @@ const WORDMARK = `No <span class="dupe" data-t="Dupes">Dupes</span>`;
 // Things that should animate only when they first appear, not on every re-render.
 const seenAt = new Map();
 const fresh = (k, cls = ' pop') => { const now = performance.now(), t = seenAt.get(k); if (t === undefined) { seenAt.set(k, now); return cls; } return now - t < 700 ? cls : ''; };
-const av = id => { const face = avatarFace(id === me ? selectedAvatar : members.find(m => m.id === id)?.avatar); return `<span class="av${face ? ' avatar-face' : ''}" style="background:${hue(id)}" aria-hidden="true">${face || esc((nm(id) || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '?')}</span>`; };
+const av = id => { if (isBot(id)) return `<span class="av bot" style="background:${hue(id)}" aria-hidden="true">${BOT_FACE}</span>`; const face = avatarFace(id === me ? selectedAvatar : members.find(m => m.id === id)?.avatar); return `<span class="av${face ? ' avatar-face' : ''}"${face ? ` data-avatar="${esc(id === me ? selectedAvatar : members.find(m => m.id === id)?.avatar)}"` : ''} style="background:${hue(id)}" aria-hidden="true">${face || esc((nm(id) || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '?')}</span>`; };
 // The mode tiles' little pictures: a clue card for the word games, a query editor for Parameter Sniffing.
 const modePic = k => `<span class="mpic" aria-hidden="true">${MODES[k].sniff ? '<span class="mcard sqpic"><b>@p</b> = ?</span>'
   : `<span class="mcard${MODES[k].phrases ? ' ph' : ''}">${MODES[k].phrases ? 'piece of cake' : 'sky'}</span>`}</span>`;
@@ -1469,7 +1569,7 @@ function renderHeader() {
   const h = `<a class="logo" href="#" aria-label="No Dupes home">${LOGO}<span class="lw">${WORDMARK}<small class="tagline">Dupes are bad, Mmmkay?</small></span></a>
     ${inTable ? `<span class="chip" title="Table code">Table ${esc(code)}</span>` : ''}
     <span class="sp"></span>
-    ${SERVER ? `<button class="btn ghost hbtn" data-a="rename" title="Change name or avatar"><span>My profile</span></button>` : ''}
+    ${SERVER ? `<button class="btn ghost hbtn" data-a="rename" title="Change name or avatar">${av(me)}<span>My profile</span></button>` : ''}
     ${inTable ? `<button class="btn hbtn" data-a="invite" title="Copy invite">${ICON_LINK}<span>Copy invite</span></button>` : ''}
     ${!seated ? '' : inGame ? askBtn('leave', 'btn ghost hbtn', `${ICON_EXIT}<span>Leave table</span>`, 'Click again to leave', '', ' title="Leave table"')
       : `<button class="btn ghost hbtn" data-a="leave" title="Leave table">${ICON_EXIT}<span>Leave table</span></button>`}
@@ -1522,7 +1622,7 @@ function sniffRules() {
 function rulesBlock(k = 'classic') {
   const m = MODES[k] || MODES.classic, ph = m.phrases, it = ph ? 'phrase' : 'word';
   const li = m.sniff ? sniffRules() : [
-    `Gather ${m.sniff ? SNIFF_MIN : MIN_PLAYERS} to 10 people on a Teams call. One person starts a table and pastes the invite in the chat; everyone opens it and takes a seat.`,
+    'Start a table and share the invite. Up to 10 people can play; bots fill the table to seven players when fewer people are seated.',
     'The first person at the table is the room leader. They choose the mode, level and deck size, start the game, move it on between rounds and can remove players. If the leader drops off for a couple of minutes, the next person to have joined takes over until they’re back.',
     `Each round one player is the guesser. They pick a number from 1 to 5 without seeing the card, and that card’s ${it}${ph ? ' (up to five words)' : ''} goes to everyone else.`,
     `Everyone else secretly writes a clue: ${ph ? '<b>up to three words</b>' : '<b>one word</b>'}. No talking about clues on the call!`,
@@ -1572,10 +1672,10 @@ function sniffView(L, lname, seated) {
       ${sqLog(r.cur)}${live()}${join}`;
   }
   if (p === 'svote') {
-    const votes = sniffVotes(), voters = members.map(m => m.id), mine = votes[me], done = voters.filter(id => votes[id]).length, all = done === voters.length;
+    const votes = sniffVotes(), voters = r.turns, mine = votes[me], done = voters.filter(id => votes[id]).length, all = done === voters.length;
     const until = all ? 0 : voteWaitUntil(`rev-${code}-${r.key}`, REVEAL_WAIT_MS), wait = until > Date.now() ? ` data-until="${until}" title="Giving everyone time to vote"` : '';
     return `<div><h2 class="phase">KILL the sniffer’s session</h2><p class="sub">Vote for who you think the sniffer is. Nobody sees your vote until the reveal, and you can change it until then. A tie lets the sniffer get away.</p></div>
-      ${seated ? `<div class="suspects" role="group" aria-label="Vote for the sniffer">${r.order.filter(id => id !== me).map(id => `<button class="sus" data-a="svote" data-id="${esc(id)}" aria-pressed="${mine === id}" ${busy ? 'disabled' : ''}>${av(id)}<span>${esc(nm(id))}${members.some(m => m.id === id) ? '' : ' <span class="note">(left)</span>'}<span class="spid">spid ${spid(id)}</span></span></button>`).join('')}</div>` : ''}
+      ${seated && r.turns.includes(me) ? `<div class="suspects" role="group" aria-label="Vote for the sniffer">${r.turns.filter(id => id !== me).map(id => `<button class="sus" data-a="svote" data-id="${esc(id)}" aria-pressed="${mine === id}" ${busy ? 'disabled' : ''}>${av(id)}<span>${esc(nm(id))}<span class="spid">spid ${spid(id)}</span></span></button>`).join('')}</div>` : seated ? '<p class="note">You’ll join the next round.</p>' : ''}
       <p class="note">${done} of ${voters.length} ${voters.length === 1 ? 'person has' : 'people have'} voted.</p>
       <div class="row">${L ? `<button class="btn pri" data-a="sreveal"${wait} ${busy || wait ? 'disabled' : ''}>Reveal the sniffer${wait ? '<span class="cd"></span>' : ''}</button>`
         : `<span class="note">Waiting for ${lname} to reveal the sniffer once everyone has voted.</span>`}</div>
@@ -1619,8 +1719,8 @@ function sniffView(L, lname, seated) {
 function sniffSide() {
   const r = sround(), pts = sniffScores(), ld = leader(), votes = T.phase === 'svote' ? sniffVotes() : {}, said = new Set(r.cur.map(c => c.by));
   const pl = members.map(m => { const id = m.id, turn = T.phase === 'sclues' && r.next === id;
-    const tag = turn ? '<span class="tag g">Turn</span>' : T.phase === 'sclues' && said.has(id) ? '<span class="tag ok">Clue in</span>' : votes[id] ? '<span class="tag ok">Voted</span>' : '';
-    return `<li class="${turn ? 'on' : ''}">${av(id)}<span class="n">${esc(nm(id))}</span>${id === ld ? '<span class="tag lead" title="Room leader: starts the game, moves it on and can remove players">Leader</span>' : ''}${tag}<span class="pts" title="Points">${pts[id] || 0}</span>${ld === me && id !== me ? askBtn('kick', 'x', '×', 'Remove?', id, ` title="Remove ${esc(nm(id))} from the table" aria-label="Remove ${esc(nm(id))}"`) : ''}</li>`; }).join('');
+    const tag = (m.bot ? '<span class="tag">Bot</span>' : '') + (turn ? '<span class="tag g">Turn</span>' : T.phase === 'sclues' && said.has(id) ? '<span class="tag ok">Clue in</span>' : votes[id] ? '<span class="tag ok">Voted</span>' : '');
+    return `<li class="${turn ? 'on' : ''}">${av(id)}<span class="n">${esc(nm(id))}</span>${id === ld ? '<span class="tag lead" title="Room leader: starts the game, moves it on and can remove players">Leader</span>' : ''}${tag}<span class="pts" title="Points">${pts[id] || 0}</span>${ld === me && id !== me && !m.bot ? askBtn('kick', 'x', '×', 'Remove?', id, ` title="Remove ${esc(nm(id))} from the table" aria-label="Remove ${esc(nm(id))}"`) : ''}</li>`; }).join('');
   const played = T.history.filter(h => !h.practice).length;
   return `<aside class="side"><div class="panel"><h2>Players · ${members.length}</h2><ul class="pl">${pl}</ul></div>
     <div class="panel"><h2>${T.practice ? 'Practice round' : T.phase === 'over' ? 'Game over' : `Round ${Math.min(played + (T.phase === 'sresult' ? 0 : 1), roundsOf(T))} of ${roundsOf(T)}`}</h2>
@@ -1649,8 +1749,8 @@ function sideView(d) {
   const ld = leader();
   const pl = members.map(m => {
     const id = m.id, isG = playing && T.phase !== 'over' && id === d.guesser;
-    const tag = isG ? '<span class="tag g">Guessing</span>' : (T.phase === 'clues' && wrote.has(id)) ? `<span class="tag ok${fresh('ci' + code + T.game + d.r + id)}">Clue in</span>` : '';
-    return `<li class="${isG ? 'on' : ''}">${av(id)}<span class="n">${esc(nm(id))}</span>${id === ld ? '<span class="tag lead" title="Room leader: starts the game, moves it on and can remove players">Leader</span>' : ''}${tag}${ld === me && id !== me ? askBtn('kick', 'x', '×', 'Remove?', id, ` title="Remove ${esc(nm(id))} from the table" aria-label="Remove ${esc(nm(id))}"`) : ''}</li>`;
+    const tag = (m.bot ? '<span class="tag">Bot</span>' : '') + (isG ? '<span class="tag g">Guessing</span>' : (T.phase === 'clues' && wrote.has(id)) ? `<span class="tag ok${fresh('ci' + code + T.game + d.r + id)}">Clue in</span>` : '');
+    return `<li class="${isG ? 'on' : ''}">${av(id)}<span class="n">${esc(nm(id))}</span>${id === ld ? '<span class="tag lead" title="Room leader: starts the game, moves it on and can remove players">Leader</span>' : ''}${tag}${ld === me && id !== me && !m.bot ? askBtn('kick', 'x', '×', 'Remove?', id, ` title="Remove ${esc(nm(id))} from the table" aria-label="Remove ${esc(nm(id))}"`) : ''}</li>`;
   }).join('') || '<li class="note">Nobody seated yet.</li>';
   const away = playing ? d.order.filter(id => !seated.has(id)) : [];
   return `<aside class="side">
@@ -1707,7 +1807,7 @@ function stageView(d) {
   }
   if (p === 'lobby') {
     const n = members.length, mk = modeKey(T), md = MODES[mk], short = md.sniff && !sniffReady(), noStart = tooFew() || short || busy;
-    return `<div><h2 class="phase">Waiting for players</h2><p class="sub">Share the invite in your Teams chat. ${L ? 'You’re the room leader, so you start the game when everyone’s seated.' : `${lname} is the room leader and starts the game when everyone’s seated.`} You need at least ${MIN_PLAYERS} players. New to the game? ${L ? 'Start with' : 'Ask for'} a practice round: it coaches everyone through each step and doesn’t count.</p></div>
+    return `<div><h2 class="phase">Waiting for players</h2><p class="sub">Share the invite in your Teams chat. Bots fill empty seats up to seven players and make room when people join. ${L ? 'You’re the room leader, so you start the game when everyone’s ready.' : `${lname} is the room leader and starts the game when everyone’s ready.`} New to the game? ${L ? 'Start with' : 'Ask for'} a practice round: it coaches everyone through each step and doesn’t count.</p></div>
       <div class="row lmode">${modePic(mk)}<div><span class="note">Mode</span><div class="lname">${md.name}</div></div>${L ? `<button class="btn ghost" data-a="changeMode" ${busy ? 'disabled' : ''}>Change mode</button>` : ''}</div>
       <div class="mystery back"><span class="lbl">Table ${esc(code)} · ${n === 1 ? 'player' : 'players'} seated</span><span class="w">${n}</span></div>
       <div class="row">${L ? `<button class="btn pri" data-a="practice" ${noStart ? 'disabled' : ''}>Start with a practice round</button>
@@ -1837,7 +1937,7 @@ function render() {
   else if (mode === 'nowords') html = `<div class="load"><h2 class="phase">The word list didn’t load</h2><p class="sub" style="margin:12px auto">Reload the page to try again. If you host the game, check that words.js is in the same folder as index.html.</p></div>`;
   else if (mode === 'name') html = `<section class="panel namebox"><h2 class="phase">What should we call you?</h2>
       <p class="sub">Choose a name and an avatar for your teammates to see.</p>
-      <div class="avatar-grid" role="group" aria-label="Choose your avatar">${AVATARS.map(([id, face, label]) => `<button type="button" class="avatar-choice" data-a="avatar" data-id="${id}" aria-pressed="${selectedAvatar === id}"><span class="face" aria-hidden="true">${face}</span><small>${label}</small></button>`).join('')}</div>
+      <div class="avatar-grid" role="group" aria-label="Choose your avatar">${AVATARS.map(([id, face, label]) => `<button type="button" class="avatar-choice" data-a="avatar" data-id="${id}" aria-label="${esc(label)}" aria-pressed="${selectedAvatar === id}"><span class="face" aria-hidden="true">${face}</span></button>`).join('')}</div>
       <form class="form" id="namef" style="margin-top:16px"><input type="text" id="namein" maxlength="24" autocomplete="nickname" placeholder="Your name" aria-label="Your name" value="${esc(SERVER?.name() || '')}">
         <button class="btn pri" type="submit">Let’s play</button></form>${err ? `<p class="err">${esc(err)}</p>` : ''}</section>`;
   else if (mode === 'home') html = homeView();

@@ -14,6 +14,7 @@ A word game for remote teams on a video call. Everyone writes a clue to help one
 
 Also at every table:
 
+- **Bots fill empty seats.** With fewer than seven people, bots join automatically so the table has seven players. They make room for people who join, play all three modes, and use the included clue decks without an AI service. A person remains the room leader.
 - **A room leader.** The first person seated chooses the mode, level and length, starts the game, moves it on between rounds and can remove players. If the leader drops off for a couple of minutes, the next person takes over until they're back.
 - **A coached practice round** that walks everyone through each step and doesn't count.
 - **Close enough.** A plural of the word counts as right, and the rest of the table can vote a near miss in.
@@ -102,10 +103,11 @@ All optional, set as environment variables:
 The tests play the real game: each suite starts its own server on a private local port with its own data folder, and drives one or more players in headless Microsoft Edge. They expect Edge at its default install path; change `EDGE` in `tests/harness.mjs` if yours is elsewhere. Give each run a scratch folder outside `public` (`.scratch` is ignored by git).
 
 ```
-node tests/test-modes.mjs . .scratch          # mode screen, Parameter Sniffing, Phrases
-node tests/test-leader.mjs . .scratch         # the room leader and hand-over (about 4 minutes)
-node tests/test-people.mjs . .scratch         # people leaving and joining mid-game, four browsers
+node tests/test-modes.mjs . .scratch          # mode screen and Phrases; sniff section needs updating for bots
+node tests/test-leader.mjs . .scratch         # legacy people-only leader checks (need updating for bots)
+node tests/test-people.mjs . .scratch         # legacy people-only join/leave checks (need updating for bots)
 node tests/test-forms.mjs . .scratch          # word forms and the clue rules
+node tests/test-bots.mjs . .scratch           # bot seats and turns in all three modes
 node tests/test-rules.mjs . .scratch          # How to play
 node tests/test-layout.mjs . .scratch         # layout, phones, contrast, focus and screen-reader announcements
 node tests/check-topics.mjs                   # topics.js against the page's own matcher
