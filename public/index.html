@@ -370,6 +370,7 @@ header .btn.ghost.armed{border-color:#ffc6d1;color:#ffc6d1}
 <script src="words.js?v=2"></script>
 <script src="phrases.js?v=1"></script>
 <script src="topics.js?v=1"></script>
+<script src="sniff-clues.js?v=1"></script>
 <script src="avatars.js?v=1"></script>
 <script>
 {
@@ -527,6 +528,27 @@ function botGuessFromClues(shown, deck) {
   }).length, 0);
   const ranked = Object.keys(deck).map(word => ({ word, score: score(word) })).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
   return ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score) ? ranked[0].word : null;
+}
+// Keep Sniff vocabulary separate from Classic's fallback. Broad clues are playable but don't identify an answer.
+function sniffLegal(clue, grid) {
+  return /^[a-z]{2,24}$/.test(clue) && !grid.some(w =>
+    sameForms(w, clue) || (w.length >= 4 && clue.includes(w)) || (clue.length >= 4 && w.includes(clue)));
+}
+function sniffBotDeck(topic, grid) {
+  const broad = (window.NODUPES_SNIFF_TOPICS?.[topic] || []).filter(c => sniffLegal(c, grid));
+  const specific = window.NODUPES_SNIFF_WORDS?.[topic] || {};
+  const deck = Object.fromEntries(grid.map(word => [word, (specific[word] || botCandidates(word))
+    .filter(c => sniffLegal(c, grid) && !broad.some(b => sameForms(b, c)))]));
+  return { broad, deck };
+}
+function sniffBotClue(vocabulary, index, shown, known = null) {
+  const { broad, deck } = vocabulary;
+  // When neither a known answer nor a unique inference exists, both roles can still give a topic clue.
+  const answer = known ?? botGuessFromClues(shown, deck);
+  const unused = list => list.filter(c => !shown.some(s => sameForms(s, c)));
+  const focused = unused(deck[answer] || []);
+  const options = focused.length ? focused : unused(broad);
+  return options[index % options.length];
 }
 const AVATARS = window.NODUPES_AVATARS || [];
 const AVATAR_KEY = 'nodupes-avatar';
@@ -1418,11 +1440,10 @@ function botTick() {
   } else if (r && phase === 'sclues' && isBot(r.next)) {
     job = async () => {
       const id = r.next, seen = r.cur.map(c => c.text);
-      const guessed = botGuessFromClues(seen, Object.fromEntries(T.grid.map(w => [w, DICT[w] || []])));
-      const word = id === r.sniffer ? guessed : r.word;
-      const spare = ['perhaps', 'curious', 'mystery', 'interesting', 'notable', 'remarkable', 'unusual'];
-      const topic = keyWords(T.topic).find(w => !seen.some(x => sameForms(x, w)) && !sameForms(w, word || ''));
-      const text = (botCandidates(word).length ? botClue(word, false, botIndex(id), seen) : topic) || spare.find(w => !seen.some(x => sameForms(x, w)) && !sameForms(w, word || '')) || 'unknown';
+      const vocabulary = sniffBotDeck(T.topic, T.grid);
+      const text = id === r.sniffer
+        ? sniffBotClue(vocabulary, botIndex(id), seen)
+        : sniffBotClue(vocabulary, botIndex(id), seen, r.word);
       await db.doc(`tables/${code}/clues/${T.game}-${r.r}-${T.deal}-${id}`).set({ game: T.game, round: r.r, deal: T.deal, by: id, text, i: r.cur.length });
     };
   } else if (r && phase === 'svote') {
@@ -1430,9 +1451,9 @@ function botTick() {
     if (id) job = async () => {
       const options = r.turns.filter(x => x !== id);
       if (!options.length) return;
-      const deck = Object.fromEntries(T.grid.map(w => [w, DICT[w] || []]));
+      const { deck } = sniffBotDeck(T.topic, T.grid);
       const known = id === r.sniffer ? botGuessFromClues(r.cur.filter(c => c.by !== id).map(c => c.text), deck) : r.word;
-      const hints = botCandidates(known).flatMap(keyWords);
+      const hints = (deck[known] || []).flatMap(keyWords);
       const ranked = shuffle(options).map(target => {
         const clue = r.cur.find(c => c.by === target)?.text || '';
         const score = keyWords(clue).filter(w => hints.some(h => sameForms(w, h))).length;
@@ -1445,7 +1466,7 @@ function botTick() {
     };
   } else if (r && phase === 'sguess' && isBot(r.sniffer)) {
     job = () => {
-      const deck = Object.fromEntries(T.grid.map(w => [w, DICT[w] || []]));
+      const { deck } = sniffBotDeck(T.topic, T.grid);
       const guessed = botGuessFromClues(r.cur.filter(c => c.by !== r.sniffer).map(c => c.text), deck);
       const i = guessed ? T.grid.indexOf(guessed) : botIndex(r.sniffer) % T.grid.length;
       return finishRound(r, T.votes, true, i);
