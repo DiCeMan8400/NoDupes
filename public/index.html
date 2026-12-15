@@ -1761,7 +1761,7 @@ function stageView(d) {
   if (p === 'guess') {
     const shown = T.shown || [];
     const cards = shown.length ? shown.map((t, i) => clueCard({ text: t }, { i })).join('') : `<div class="clue blank"><div class="t">No clues survived</div></div>`;
-    if (isG) return `<div><h2 class="phase">Your clues</h2><p class="sub">One guess. A wrong answer costs an extra card, so pass if you’re stumped.</p></div>
+    if (isG) return `<div><h2 class="phase">Your clues</h2><p class="sub">${!ph && T.word ? `The mystery word has ${[...T.word].filter(c => /\p{L}/u.test(c)).length} letters. ` : ''}One guess. A wrong answer costs an extra card, so pass if you’re stumped.</p></div>
       <div class="clues">${cards}</div>
       <form class="form" id="guessf"><input type="text" id="guessin" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Your guess" aria-label="Your guess">
         <button class="btn pri" type="submit" ${busy ? 'disabled' : ''}>Guess</button><button class="btn" type="button" data-a="pass" ${busy ? 'disabled' : ''}>Pass</button></form>`;

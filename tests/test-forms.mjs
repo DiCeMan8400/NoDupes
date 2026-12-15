@@ -72,6 +72,10 @@ try {
   check('Keep it still overrides a form strike', keep === 'Keep it' && await ana.run(`!([...document.querySelectorAll('.clues .clue')].find(c => c.querySelector('.t').textContent === 'running')?.classList.contains('out'))`) === true, keep);
 
   console.log('--- 4. Guesses are unchanged');
+  await s.update(code, { history: [], skip: 0, phase: 'guess', word: 'dance', shown: [] });
+  await ana.waitFor(`!!document.getElementById('guessin')`, 5000);
+  const hint = await ana.text('.stage .sub');
+  check('the guesser sees the letter count without the mystery word', hint.includes('5 letters') && !hint.includes('dance'), hint);
   // Ana is made the guesser of a fresh round on "dance", guesses through the page, and the outcome is read back.
   const guessAs = async (g, word = 'dance') => {
     await s.update(code, { history: [], skip: 0, phase: 'guess', word, shown: [] });
