@@ -6,6 +6,7 @@ import https from 'node:https';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +21,8 @@ const MAX_TABLES = Number(env.MAX_TABLES || 5000);
 const MAX_DOCS_PER_TABLE = 4000;
 const MAX_BODY = 64 * 1024;
 const MODEL = env.NODUPES_MODEL || 'claude-opus-5-5';
+const PASSWORD = env.NODUPES_PASSWORD || '';
+if (env.NODE_ENV === 'production' && !PASSWORD) throw new Error('Set NODUPES_PASSWORD before starting in production.');
 // With PFX_PATH set, the server speaks HTTPS using that certificate.
 const TLS = env.PFX_PATH ? { pfx: fs.readFileSync(env.PFX_PATH), passphrase: env.PFX_PASSPHRASE } : null;
 
@@ -284,17 +287,46 @@ function clientIp(req) {
   return req.socket.remoteAddress || '';
 }
 
+// HTTP Basic authentication protects the page, game APIs and event streams alike.
+// TLS must be terminated by the host or enabled above when used outside localhost.
+const passwordHash = PASSWORD && crypto.createHash('sha256').update(PASSWORD).digest();
+const loginFailures = new Map();
+function authorized(req, res, ip) {
+  if (!PASSWORD) return true;
+  const now = Date.now();
+  let failures = loginFailures.get(ip);
+  if (failures && now - failures.since >= 60_000) { loginFailures.delete(ip); failures = null; }
+  if (failures?.count >= 10) { res.writeHead(429, { 'retry-after': '60', 'cache-control': 'no-store' }); res.end('Too many attempts. Try again later.'); return false; }
+  const header = String(req.headers.authorization || '');
+  if (header.startsWith('Basic ')) {
+    const credentials = Buffer.from(header.slice(6), 'base64').toString('utf8');
+    const colon = credentials.indexOf(':');
+    const candidate = crypto.createHash('sha256').update(colon < 0 ? '' : credentials.slice(colon + 1)).digest();
+    if (colon >= 0 && credentials.slice(0, colon) === 'nodupes' && crypto.timingSafeEqual(candidate, passwordHash)) {
+      loginFailures.delete(ip);
+      return true;
+    }
+    if (!failures) { failures = { since: now, count: 0 }; loginFailures.set(ip, failures); }
+    failures.count++;
+  }
+  res.writeHead(401, { 'www-authenticate': 'Basic realm="No Dupes", charset="UTF-8"', 'cache-control': 'no-store' });
+  res.end('Password required');
+  return false;
+}
+setInterval(() => { const now = Date.now(); for (const [ip, f] of loginFailures) if (now - f.since >= 60_000) loginFailures.delete(ip); }, 60_000).unref();
+
 const server = (TLS ? https : http).createServer(TLS || {}, async (req, res) => {
   let url;
   try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('Bad request'); }
   const p = url.pathname, q = url.searchParams;
   const ip = clientIp(req);
   try {
+    if (req.method === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
+    if (!authorized(req, res, ip)) return;
     if (!p.startsWith('/api/')) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
       return await serveStatic(req, res, p);
     }
-    if (req.method === 'GET' && p === '/api/health') return send(res, 200, { ok: true, ai: !!claude });
 
     if (req.method === 'GET' && p === '/api/events') {
       const code = String(q.get('code') || '').toUpperCase();
