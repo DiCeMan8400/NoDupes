@@ -352,6 +352,24 @@ header .btn.ghost.armed{border-color:#ffc6d1;color:#ffc6d1}
   .mystery:not(.slim){aspect-ratio:2/1;padding:16px}.stage>.coach{order:9}
   .clue .t{font-size:22px}.clue .t.long{font-size:17px}.clue .t.xl{font-size:14px}}
 @media(max-width:600px){.num{width:56px;height:78px;font-size:24px}.clues{grid-template-columns:repeat(2,minmax(0,1fr))}.fan{height:270px}.fan .clue{width:140px}.fan .mystery{width:200px}.coach{padding-left:20px}.coach .av{display:none}.logo{font-size:23px}}
+
+/* Arcade keeps the next action and role context ahead of optional reference panels. */
+.arcade-brief{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--cardInk)}
+.arcade-brief strong{font-size:20px}.arcade-brief .note{flex-basis:100%;color:var(--cardMuted)}.arcade-secret{font-weight:700;background:#ffe66d;color:#12152e;border-radius:7px;padding:4px 9px}
+.arcade-fold{min-width:0}.arcade-fold>summary{cursor:pointer;min-height:44px;padding:10px 2px;font-weight:700;color:var(--tink)}.arcade-fold[open]>summary{margin-bottom:8px}.arcade-fold .arcade-answers{padding:4px 4px 8px}.arcade-action{gap:10px;justify-content:space-between}.arcade-heading .sub{margin-bottom:0}
+@media(max-width:600px){
+ body:has(.arcade-stage) header{flex-wrap:nowrap;padding:8px 12px;gap:5px}body:has(.arcade-stage) header .logo svg{width:28px;height:28px}body:has(.arcade-stage) header .chip{font-size:12px;padding:4px 7px}body:has(.arcade-stage) header .btn{min-height:40px;min-width:40px;padding:5px;flex:none}body:has(.arcade-stage) header .hbtn .av{width:24px;height:24px}body:has(.arcade-stage) header:has(.armed){flex-wrap:wrap}
+ .arcade-start{display:grid;grid-template-columns:1fr}.arcade-start .btn{width:100%}.arcade-stage{gap:12px}.arcade-stage .phase{font-size:25px;line-height:1.15}.arcade-stage .sub{font-size:14px;line-height:1.4;margin-top:6px}.arcade-stage .steps{margin-bottom:0}.arcade-stage .steps li{font-size:12px}
+ .arcade-stage .arcade-brief{padding:10px;gap:6px 10px}.arcade-stage .arcade-brief strong{font-size:17px}.arcade-stage .arcade-secret{font-size:14px}.arcade-stage .arcade-brief .tag{font-size:11px}
+ .arcade-stage .arcade-answers,.arcade-stage .arcade-clues{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .arcade-stage .arcade-answers .rrow,.arcade-stage .arcade-clues .clue{min-height:64px;transform:none;padding:12px 8px 8px;border-width:2px;border-radius:8px;box-shadow:2px 2px 0 var(--line);gap:4px;background:var(--card)}
+ .arcade-stage .arcade-answers .rrow{min-height:60px;padding:14px 8px 8px}.arcade-stage .arcade-answers .rrow.hit{background:#ffe66d}.arcade-stage .arcade-answers .rn{font-size:10px;top:2px;left:5px}.arcade-stage .arcade-answers .rk{font-size:10px;padding:0 4px}
+ .arcade-stage .clue .t{font-size:17px;line-height:1.15}.arcade-stage .clue .t.long{font-size:15px}.arcade-stage .clue .t.xl{font-size:13px}.arcade-stage .clue .by{font-size:11px;gap:4px}.arcade-stage .clue .by .av{width:17px;height:17px}
+ .arcade-stage .form{display:flex;gap:8px;align-items:center}.arcade-stage .form input{flex:1;width:0;min-height:46px;font-size:17px;padding:10px}.arcade-stage .form .btn{flex:none;padding:10px 12px}
+ .arcade-stage .suspects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.arcade-stage .sus{padding:6px;min-height:52px;border-width:2px;border-radius:10px;gap:6px;font-size:13px;box-shadow:2px 2px 0 var(--line)}.arcade-stage .sus .av{width:30px;height:30px;flex:none}.arcade-stage .sus>span{overflow-wrap:anywhere}
+ .arcade-stage .qtimer{font-size:15px}.arcade-stage .arcade-fold>summary{font-size:14px}.arcade-stage .mystery.back{aspect-ratio:auto;min-height:105px;padding:12px}.arcade-stage .mystery.back .w{font-size:46px}.arcade-stage .coach{padding:12px;font-size:13px}.arcade-stage .coach ul{margin:0;padding-left:16px}
+ .grid:has(.arcade-stage)>.side .panel{padding:12px}.grid:has(.arcade-stage){gap:20px}
+}
 </style>
 </head>
 <body>
@@ -1717,7 +1735,34 @@ const sqLog = (list, next) => modeOf(T).arcade ? arcadeClues(list, next) : `<ol 
 const spid = id => 51 + Math.max(0, members.findIndex(m => m.id === id));
 
 const arcadeWords = text => text.replace(/sniffer/g, 'infiltrator').replace(/Sniffer/g, 'Infiltrator').replace(/parameter/g, 'secret').replace(/spid /g, 'player #');
+const arcadeSections = new Map();
+const arcadeFold = (name, title, body, expanded = false) => {
+  const key = `${code}-${T.game}-${T.history.length}-${T.phase}-${name}`;
+  const open = arcadeSections.has(key) ? arcadeSections.get(key) : expanded || !matchMedia('(max-width:600px)').matches;
+  return `<details class="arcade-fold" data-arcade-section="${esc(key)}" ${open ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
+};
+function arcadeActiveView(L, lname, seated) {
+  const r = sround(), p = T.phase, knows = seated && !r.mine && r.word != null;
+  const label = T.practice ? 'Practice' : `Round ${T.history.filter(h => !h.practice).length + 1} / ${roundsOf(T)}`;
+  const heading = (title, help) => `<div class="arcade-heading"><h2 class="phase">${title}</h2><p class="sub">${help}</p></div>`;
+  const clues = (expanded = true) => arcadeFold('clues', `Clues · ${r.cur.length} / ${r.turns.length}`, sqLog(r.cur, p === 'sclues' ? r.next : null), expanded);
+  const board = (pick = false) => !T.topic ? `<div class="arcade-brief"><span class="tag">${label}</span><strong>CATEGORY CLASSIFIED</strong><span class="note">${r.mine ? 'You’re the infiltrator. Blend in using the clues.' : 'Watching this round. Follow the clues below.'}</span></div>` : `<div class="arcade-brief"><span class="tag">${label}</span><strong>${esc(T.topic)}</strong>${knows ? `<span class="arcade-secret">★ Secret: ${esc(r.word)}</span>` : ''}</div>${pick ? sqGrid(-1, true) : arcadeFold('answers', 'Answer choices · 10', sqGrid(knows ? r.secret : -1))}`;
+  const join = !seated ? '<p class="note">You’re watching. <button class="btn" data-a="join">Take a seat</button> for the next round.</p>' : '';
+  if (p === 'sclues') return `${heading(r.next === me ? 'Your clue' : r.next ? `${esc(nm(r.next))}’s turn` : 'Clues are in', 'One word. Show you know it without giving it away.')}${board()}${r.next === me ? `<form class="form arcade-action" id="cluef"><input id="cluein" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="One-word clue" aria-label="Your one-word clue"><button class="btn pri" type="submit" ${busy ? 'disabled' : ''}>Lock it in</button></form>` : ''}${clues()}${join}`;
+  if (p === 'discuss') {
+    const until = voteWaitUntil(`disc-${code}-${r.key}`, DISCUSS_MS);
+    return `${heading('Spot the infiltrator', 'Whose clue doesn’t fit? Talk it over.') }<div class="row arcade-action">${until > Date.now() ? `<p class="qtimer" data-until="${until}" data-fmt="clock">Vote in <b class="cd"></b></p>` : '<p class="note">Opening vote…</p>'}${L ? `<button class="btn pri" data-a="sopen" ${busy ? 'disabled' : ''}>Vote now</button>` : ''}</div>${clues()}${board()}${join}`;
+  }
+  if (p === 'svote') {
+    const mine = sniffVotes()[me], done = T.arcadeVotes || 0, all = done === r.turns.length;
+    const until = all ? 0 : voteWaitUntil(`rev-${code}-${r.key}`, REVEAL_WAIT_MS), wait = until > Date.now();
+    return `${heading('Who’s bluffing?', 'Choose a suspect. You can change your vote.')}${seated && r.turns.includes(me) ? `<div class="suspects" role="group" aria-label="Vote for the infiltrator">${r.turns.filter(id => id !== me).map(id => `<button class="sus" data-a="svote" data-id="${esc(id)}" aria-pressed="${mine === id}" ${busy ? 'disabled' : ''}>${av(id)}<span>${esc(nm(id))}</span></button>`).join('')}</div>` : ''}<div class="row arcade-action"><span class="note">${done} / ${r.turns.length} voted</span>${L ? `<button class="btn pri" data-a="sreveal" ${wait ? `data-until="${until}"` : ''} ${busy || wait ? 'disabled' : ''}>Reveal${wait ? '<span class="cd"></span>' : ''}</button>` : `<span class="note">${lname} reveals when everyone has voted.</span>`}</div>${clues()}${board()}${join}`;
+  }
+  if (p === 'sguess') return `${heading(r.mine ? 'Your comeback' : `${esc(nm(r.sniffer))} was caught`, r.mine ? 'Pick the secret. One correct guess earns you a point.' : 'One comeback guess before the reveal.')}${board(r.mine)}${clues(false)}${join}`;
+  return '';
+}
 function sniffView(L, lname, seated) {
+  if (modeOf(T).arcade && ['sclues', 'discuss', 'svote', 'sguess'].includes(T.phase)) return arcadeActiveView(L, lname, seated);
   const html = sniffViewRaw(L, lname, seated);
   return modeOf(T).arcade ? arcadeWords(html) : html;
 }
@@ -1794,6 +1839,7 @@ function sniffSide() {
     const tag = (m.bot ? '<span class="tag">Bot</span>' : '') + (turn ? '<span class="tag g">Turn</span>' : T.phase === 'sclues' && said.has(id) ? '<span class="tag ok">Clue in</span>' : votes[id] ? '<span class="tag ok">Voted</span>' : '');
     return `<li class="${turn ? 'on' : ''}">${av(id)}<span class="n">${esc(nm(id))}</span>${id === ld ? '<span class="tag lead" title="Room leader: starts the game, moves it on and can remove players">Leader</span>' : ''}${tag}<span class="pts" title="Points">${pts[id] || 0}</span>${ld === me && id !== me && !m.bot ? askBtn('kick', 'x', '×', 'Remove?', id, ` title="Remove ${esc(nm(id))} from the table" aria-label="Remove ${esc(nm(id))}"`) : ''}</li>`; }).join('');
   const played = T.history.filter(h => !h.practice).length;
+  if (modeOf(T).arcade) return `<aside class="side">${arcadeFold('players', `Players · ${members.length}`, `<div class="panel"><ul class="pl">${pl}</ul></div>`)}${arcadeFold('scoring', T.practice ? 'Practice · no points' : 'Scoring', '<p class="note">Catch the infiltrator: everyone else gets 1. Escape: infiltrator gets 2. Correct comeback: infiltrator gets 1.</p>')}</aside>`;
   return `<aside class="side"><div class="panel"><h2>Players · ${members.length}</h2><ul class="pl">${pl}</ul></div>
     <div class="panel"><h2>${T.practice ? 'Practice round' : T.phase === 'over' ? 'Game over' : `Round ${Math.min(played + (T.phase === 'sresult' ? 0 : 1), roundsOf(T))} of ${roundsOf(T)}`}</h2>
       <p class="note" style="margin:0">${T.practice ? 'This round doesn’t score.' : 'Catch the sniffer: everyone else scores 1. The sniffer gets away: they score 2. Caught but names the word: they score 1.'}</p></div></aside>`;
@@ -1876,6 +1922,13 @@ function stageView(d) {
           <span class="mshort">${off ? 'Not available: the phrase list didn’t load.' : m.short}</span></button>
           <div class="mdetail" id="md-${k}" ${open ? '' : 'hidden'}><ul>${m.detail.map(t => `<li>${t}</li>`).join('')}</ul>
             ${L ? `<button class="btn pri" data-a="chooseMode" data-id="${k}" ${busy ? 'disabled' : ''}>Choose this mode</button>` : `<p class="note" style="margin:0">Only the room leader can choose. Waiting for ${lname}.</p>`}</div></section>`; }).join('')}</div>`;
+  }
+  if (p === 'lobby' && modeOf(T).arcade) {
+    const n = members.length, noStart = !sniffReady() || busy;
+    return `<div><h2 class="phase">Arcade Afterparty</h2><p class="sub">Trade clues. Spot the infiltrator. Protect the secret.</p></div>
+      <div class="arcade-brief"><strong>${n} players ready</strong><span class="note">Bots fill empty seats and make room for friends.</span></div>
+      <div class="row"><label class="row" style="gap:8px"><span>Rounds</span><select id="rounds" style="width:auto" ${L ? '' : 'disabled'}>${ROUND_COUNTS.map(v => `<option ${v === roundsOf(T) ? 'selected' : ''}>${v}</option>`).join('')}</select></label><button class="btn" data-a="invite">Copy invite</button></div>
+      ${L ? `<div class="row arcade-start"><button class="btn pri" data-a="start" ${noStart ? 'disabled' : ''}>Play ${roundsOf(T)} rounds</button><button class="btn" data-a="practice" ${noStart ? 'disabled' : ''}>Try a practice round</button></div><button class="btn ghost" data-a="changeMode">Change mode</button>` : `<p class="note">${lname} starts when everyone’s ready.</p>`}`;
   }
   if (p === 'lobby') {
     const n = members.length, mk = modeKey(T), md = MODES[mk], short = md.sniff && !sniffReady(), noStart = tooFew() || short || busy;
@@ -2017,7 +2070,7 @@ function render() {
   else if (!T) html = `<div class="load"><h2 class="phase">No table called ${esc(code)}</h2><p class="sub" style="margin:12px auto">Check the code, or start a new one.</p><p><a class="btn" href="#">Back to the start</a></p></div>`;
   else {
     // A table that can't be drawn says so instead of leaving the page frozen on the last good screen.
-    try { const d = derive(); html = `<div class="grid"><section class="stage${fresh('st' + code + T.game + d.r + T.phase, ' enter')}">${steps()}${coach(d)}${stageView(d)}${err ? `<p class="err">${esc(err)}</p>` : ''}</section>${sideView(d)}</div>${rulesBlock(T.phase === 'mode' && modeOpen ? modeOpen : modeKey(T))}`; }
+    try { const d = derive(); html = `<div class="grid"><section class="stage${modeOf(T).arcade ? ' arcade-stage' : ''}${fresh('st' + code + T.game + d.r + T.phase, ' enter')}">${steps()}${coach(d)}${stageView(d)}${err ? `<p class="err">${esc(err)}</p>` : ''}</section>${sideView(d)}</div>${rulesBlock(T.phase === 'mode' && modeOpen ? modeOpen : modeKey(T))}`; }
     catch (e) { console.error(e); html = `<div class="load"><h2 class="phase">Something went wrong at this table</h2><p class="sub" style="margin:12px auto">Reload the page to try again.</p></div>`; }
   }
   if (app.dataset.last !== html) {
@@ -2082,7 +2135,7 @@ document.addEventListener('click', e => {
   else if (A[a]) A[a]();
 });
 // toggle doesn't bubble, so it is caught on the way down.
-document.addEventListener('toggle', e => { if (e.target.matches?.('.rules')) noteRules(e.target.open); }, true);
+document.addEventListener('toggle', e => { if (e.target.dataset?.arcadeSection) arcadeSections.set(e.target.dataset.arcadeSection, e.target.open); if (e.target.matches?.('.rules')) noteRules(e.target.open); }, true);
 document.addEventListener('change', e => { if (e.target.id === 'deck') A.cards(+e.target.value); if (e.target.id === 'level') A.level(e.target.value); if (e.target.id === 'rounds') A.rounds(+e.target.value); });
 document.addEventListener('submit', e => {
   e.preventDefault();
