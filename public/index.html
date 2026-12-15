@@ -267,7 +267,7 @@ header .btn.ghost.armed{border-color:#ffc6d1;color:#ffc6d1}
 .list li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1.5px dashed color-mix(in srgb,var(--line) 35%,transparent);padding:6px 0}
 .list b{font-family:"Bowlby One",sans-serif;font-weight:400}
 .load{padding:80px 0;text-align:center;font-size:20px}
-.namebox{max-width:560px;margin:56px auto}
+.namebox{max-width:640px;margin:56px auto}.avatar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;margin:16px 0}.avatar-choice{display:grid;place-items:center;gap:4px;padding:8px 3px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--cardInk);cursor:pointer}.avatar-choice[aria-pressed="true"]{outline:3px solid var(--acc);outline-offset:1px}.avatar-choice .face{font-size:30px;line-height:1.2;width:38px;height:38px}.avatar-choice svg,.avatar-face svg{width:100%;height:100%;display:block}.avatar-choice small{font-size:11px;line-height:1.1}.av.avatar-face{font-size:24px}.clue .by .av.avatar-face{font-size:13px}
 .linkbtn{background:none;border:0;padding:0;min-height:24px;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}
 .confetti i{position:absolute;top:-16px;width:10px;height:15px;border-radius:2px;animation:fall var(--d) cubic-bezier(.25,.6,.45,1) var(--w) forwards}
@@ -398,8 +398,8 @@ const MODES = {
     blurb: 'One of you guesses a secret word from everyone else’s one-word clues. Matching clues cancel each other out, so say something nobody else will.',
     detail: ['The guesser picks a card without seeing it, and everyone else writes a one-word clue for its word.', 'Matching clues, and other forms of the same word, cancel each other out.', 'The guesser sees the clues that are left and gets one guess.', 'Best for a first game, and for any group.'] },
   phrases: { name: 'Phrases', phrases: true, short: 'Guess a phrase of up to five words.',
-    blurb: 'The secret is a phrase of up to five words, like <i>piece of cake</i>, and clues can be up to three words. Share a single word with another clue and both are out.',
-    detail: ['The secret is a phrase of up to five words, like <i>piece of cake</i> or <i>hot air balloon</i>.', 'Clues can be up to three words, but any word shared with another clue cancels both, and no word from the phrase is allowed.', 'A guess counts if it has the phrase’s words. Capitals, <i>a</i>, <i>an</i>, <i>the</i> and plurals don’t matter.', 'A harder, wordier game for groups who know Classic.'] },
+    blurb: 'The secret is a phrase of up to five words, like <i>piece of cake</i>, and clues can be up to three words. Share two or more words with another clue and both are out.',
+    detail: ['The secret is a phrase of up to five words, like <i>piece of cake</i> or <i>hot air balloon</i>.', 'Clues can be up to three words, but sharing two or more words with another clue cancels both, and no word from the phrase is allowed.', 'A guess counts if it has the phrase’s words. Capitals, <i>a</i>, <i>an</i>, <i>the</i> and plurals don’t matter.', 'A harder, wordier game for groups who know Classic.'] },
   sniff: { name: 'Parameter Sniffing', sniff: true, short: 'One of you didn’t get the word. Sniff them out.',
     blurb: 'Everyone gets the secret word except one player, the sniffer. Take turns giving one-word clues, talk it over, then vote. Catch the sniffer before they work out the word.',
     detail: ['Everyone sees a topic and its 16 words. All but one of you also get the secret word, the parameter.', 'The one who didn’t is the sniffer: they read everyone else’s clues and try to blend in.', 'Take turns giving a one-word clue that proves you know the word without giving it away, then talk it over and vote.', 'Catch the sniffer and the team scores, unless they can name the word. Points add up over the rounds.'] } };
@@ -498,6 +498,19 @@ const keyWords = s => wordsOf(s).filter(w => !STOP.has(w));
 // so "the ball is in your court" matches "ball's in your court" and "devils advocate" matches "devil's advocate".
 const phraseKey = s => wordsOf(String(s || '').replace(/['’]s\b/gi, '')).filter(w => !['a', 'an', 'the', 'is'].includes(w)).map(norm).join(' ');
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const portrait = (bg, skin, hair, detail, eyes = '<circle cx="15" cy="18" r="1.8"/><circle cx="25" cy="18" r="1.8"/>') => `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="${bg}"/><path d="M7 30q13-8 26 0l3 10H4Z" fill="${detail}"/><path d="M9 13Q8 4 20 5t11 8v9q-1 9-11 9T9 22Z" fill="${skin}" stroke="#222" stroke-width="1.5"/>${hair}<g fill="#222">${eyes}</g><path d="M16 24q4 3 8 0" fill="none" stroke="#222" stroke-width="1.5"/></svg>`;
+const CHARACTER_AVATARS = [
+  ['louise', portrait('#9cd6a1','#f7cfad','<path d="M8 16Q5 6 12 8L10 0h4l5 8h3l5-8h4l-2 9q5 3 3 8l-3-4H11Z" fill="#f38cb4" stroke="#222" stroke-width="1"/>','#77b868'), 'Louise'],
+  ['tina', portrait('#dceca1','#f5c9a5','<path d="M7 23V13Q7 4 20 5t13 8v13h-4V13H11v13H7Z" fill="#272326"/>','#9acced','<circle cx="15" cy="18" r="4" fill="none" stroke="#222" stroke-width="1.5"/><circle cx="25" cy="18" r="4" fill="none" stroke="#222" stroke-width="1.5"/><path d="M19 18h2" stroke="#222"/><circle cx="15" cy="18" r="1"/><circle cx="25" cy="18" r="1"/>'), 'Tina'],
+  ['bob', portrait('#f0c980','#e8bd99','<path d="M9 15Q7 4 20 5t11 10l-3-4H12Z" fill="#302626"/><path d="M12 24q4-4 8-1 4-3 8 1-4 4-8 2-4 2-8-2" fill="#302626"/>','#f3f0df'), 'Bob'],
+  ['charlie', portrait('#f2b6bf','#fbe5d7','<path d="M6 28V14Q6 3 20 3t14 11v14h-5V13L19 8l-8 5v15Z" fill="#f6df91" stroke="#5a4142" stroke-width="1"/><circle cx="12" cy="22" r="2" fill="#e4777d"/><circle cx="28" cy="22" r="2" fill="#e4777d"/>','#c3323e'), 'Charlie'],
+  ['vaggie', portrait('#cbbbdc','#d6c7ce','<path d="M5 30V15Q5 3 20 4t15 11v15h-5V14L15 8l-5 8v14Z" fill="#e8e4ed" stroke="#63546d" stroke-width="1"/><path d="M24 14l5 5m0-5-5 5" stroke="#c43f5a" stroke-width="2"/>','#6c607c'), 'Vaggie'],
+  ['niffty', portrait('#ef9c90','#f8dfbe','<path d="M8 16Q5 4 20 4t13 12l-7-6-3 5-4-5-4 5-3-3Z" fill="#e83f40"/>','#efcf72','<ellipse cx="20" cy="18" rx="5" ry="5" fill="white" stroke="#222"/><circle cx="20" cy="18" r="2.4" fill="#d83b36"/>'), 'Niffty']
+];
+const AVATARS = [['frog','🐸','Frog'],['robot','🤖','Robot'],['alien','👽','Alien'],['clown','🤡','Clown'],['ghost','👻','Ghost'],['poop','💩','Poop'],['monkey','🐵','Monkey'],['unicorn','🦄','Unicorn'],['chicken','🐔','Chicken'],['cow','🐮','Cow'],['pig','🐷','Pig'],['sans','<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="#64a8ee"/><path d="M5 34q2-9 15-9t15 9v6H5" fill="#2466ad"/><path d="M8 12Q8 3 20 4t12 8v8q-1 8-12 8T8 20Z" fill="white" stroke="#111" stroke-width="2"/><ellipse cx="15" cy="15" rx="3" ry="4"/><ellipse cx="25" cy="15" rx="3" ry="4"/><path d="M12 22q8 6 16 0M15 22v3m5-2v3m5-4v3" fill="none" stroke="#111" stroke-width="1.5"/></svg>','Sans'],['papyrus','<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="#f7a83c"/><path d="M7 34l13-8 13 8v6H7" fill="#eee"/><path d="M5 29h29l-7 7-17-2Z" fill="#db3434"/><path d="M9 10Q10 3 20 4t11 6l-2 13-9 5-9-5Z" fill="white" stroke="#111" stroke-width="2"/><path d="M12 12l6 3-5 3m15-6-6 3 5 3M13 22q7 5 14 0" fill="none" stroke="#111" stroke-width="2"/></svg>','Papyrus'],['toriel','<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="#a991d7"/><path d="M6 13 3 4l10 5M34 13l3-9-10 5" fill="#fff" stroke="#29202d" stroke-width="2"/><path d="M9 14Q9 5 20 6t11 8v9q-2 7-11 7T9 23Z" fill="#fff" stroke="#29202d" stroke-width="2"/><path d="M11 32q9-5 18 0l4 8H7Z" fill="#694ba2"/><circle cx="15" cy="17" r="2"/><circle cx="25" cy="17" r="2"/><path d="M16 23q4 3 8 0" fill="none" stroke="#29202d" stroke-width="1.5"/></svg>','Toriel'], ...CHARACTER_AVATARS];
+const AVATAR_KEY = 'nodupes-avatar';
+let selectedAvatar = localStorage.getItem(AVATAR_KEY) || '';
+const avatarFace = id => AVATARS.find(a => a[0] === id)?.[1] || '';
 const PAL = ['#ff8a65','#7ed6a5','#8fb3ff','#f6a6ff','#ffe066','#7be0e0','#ffb86b','#c3a6ff'];
 const hue = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; };
 
@@ -644,16 +657,16 @@ function autoWords(d) {
     return { ...c, auto: dup || form || close || wform, why: dup ? 'Matched another clue' : form ? 'Same word in another form' : close ? 'Too close to the mystery word' : wform ? 'A form of the mystery word' : '' };
   });
 }
-// Phrase clues are dupes if they share any key word in any form, and are too close if they use a word of the phrase.
+// Phrase clues are dupes if they share at least two key words in any form, and are too close if they use a word of the phrase.
 // A clue made only of little words ("up" for wake up early) is checked against every word of the phrase.
 function autoPhrases(d) {
   const pw = keyWords(T.word), pk = pw.flatMap(stems), pall = wordsOf(T.word).filter(x => !['a', 'an', 'the'].includes(x)).flatMap(stems);
   const list = d.cur.map(c => { const w = keyWords(c.text); return { ...c, w, k: w.flatMap(stems), n: phraseKey(c.text) }; });
   const near = (a, b) => (b.length >= 4 && a.includes(b)) || (a.length >= 4 && b.includes(a));
   return list.map(c => {
-    const dup = list.some(o => o !== c && o.n === c.n), share = !dup && list.some(o => o !== c && meet(o.k, c.k));
+    const share = list.some(o => o !== c && c.w.some((a, i) => c.w.some((b, j) => i !== j && !sameForms(a, b) && o.w.some((x, k) => sameForms(a, x) && o.w.some((y, l) => k !== l && sameForms(b, y))))));
     const close = c.w.length ? meet(c.k, pk) || c.w.some(a => pw.some(b => near(a, b))) : meet(wordsOf(c.text).flatMap(stems), pall);
-    return { ...c, auto: dup || share || close, why: dup ? 'Matched another clue' : share ? 'Shares a word with another clue' : close ? 'Uses a word from the phrase' : '' };
+    return { ...c, auto: share || close, why: share ? 'Shares two words with another clue' : close ? 'Uses a word from the phrase' : '' };
   });
 }
 // "Close enough" votes on the round just played. Voters are the people seated for that round other than
@@ -1149,7 +1162,7 @@ function createTable() {
     do { c = Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join(''); tries++; }
     while ((await db.doc('tables/' + c).get()).exists && tries < 6);
     await db.doc('tables/' + c).set({ phase: 'mode', game: 0, cards: 13, level: DEFAULT_LEVEL, created: Date.now(), history: [], order: [] });
-    await db.doc('tables/' + c + '/members/' + me).set({ joined: Date.now() });
+    await db.doc('tables/' + c + '/members/' + me).set({ joined: Date.now(), avatar: selectedAvatar });
     location.hash = 'table-' + c;
   });
 }
@@ -1230,7 +1243,7 @@ const A = {
   changeMode: lead(() => T?.phase === 'lobby' && act(() => { modeOpen = modeKey(T); return tref().update({ phase: 'mode' }); })),
   // Taking a seat mid-round: sit this round out and join in from the next one.
   join: () => act(() => { const mid = ROUND_PHASES.includes(T?.phase);
-    return mref(me).set({ joined: Date.now(), seen: Date.now(), ...(mid ? { wait: roundKey(derive().r) } : {}) }); }),
+    return mref(me).set({ joined: Date.now(), seen: Date.now(), avatar: selectedAvatar, ...(mid ? { wait: roundKey(derive().r) } : {}) }); }),
   leave: () => act(async () => { await mref(me).delete(); location.hash = ''; }),
   kick: lead(id => act(() => mref(id).delete())),
   cards: lead(n => act(() => tref().update({ cards: n }))),
@@ -1393,7 +1406,7 @@ const WORDMARK = `No <span class="dupe" data-t="Dupes">Dupes</span>`;
 // Things that should animate only when they first appear, not on every re-render.
 const seenAt = new Map();
 const fresh = (k, cls = ' pop') => { const now = performance.now(), t = seenAt.get(k); if (t === undefined) { seenAt.set(k, now); return cls; } return now - t < 700 ? cls : ''; };
-const av = id => `<span class="av" style="background:${hue(id)}" aria-hidden="true">${esc((nm(id) || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '?')}</span>`;
+const av = id => { const face = avatarFace(id === me ? selectedAvatar : members.find(m => m.id === id)?.avatar); return `<span class="av${face ? ' avatar-face' : ''}" style="background:${hue(id)}" aria-hidden="true">${face || esc((nm(id) || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '?')}</span>`; };
 // The mode tiles' little pictures: a clue card for the word games, a query editor for Parameter Sniffing.
 const modePic = k => `<span class="mpic" aria-hidden="true">${MODES[k].sniff ? '<span class="mcard sqpic"><b>@p</b> = ?</span>'
   : `<span class="mcard${MODES[k].phrases ? ' ph' : ''}">${MODES[k].phrases ? 'piece of cake' : 'sky'}</span>`}</span>`;
@@ -1456,6 +1469,7 @@ function renderHeader() {
   const h = `<a class="logo" href="#" aria-label="No Dupes home">${LOGO}<span class="lw">${WORDMARK}<small class="tagline">Dupes are bad, Mmmkay?</small></span></a>
     ${inTable ? `<span class="chip" title="Table code">Table ${esc(code)}</span>` : ''}
     <span class="sp"></span>
+    ${SERVER ? `<button class="btn ghost hbtn" data-a="rename" title="Change name or avatar"><span>My profile</span></button>` : ''}
     ${inTable ? `<button class="btn hbtn" data-a="invite" title="Copy invite">${ICON_LINK}<span>Copy invite</span></button>` : ''}
     ${!seated ? '' : inGame ? askBtn('leave', 'btn ghost hbtn', `${ICON_EXIT}<span>Leave table</span>`, 'Click again to leave', '', ' title="Leave table"')
       : `<button class="btn ghost hbtn" data-a="leave" title="Leave table">${ICON_EXIT}<span>Leave table</span></button>`}
@@ -1473,7 +1487,7 @@ function homeView() {
         <input type="text" id="joincode" placeholder="Got a table code? e.g. KQTX" maxlength="8" autocomplete="off" aria-label="Table code">
         <button class="btn" type="submit">Join</button>
       </form>
-      ${SERVER ? `<p class="note" style="margin-top:14px">Playing as <b>${esc(SERVER.name())}</b> · <button class="linkbtn" data-a="rename">Change name</button></p>` : ''}
+      ${SERVER ? `<p class="note" style="margin-top:14px">Playing as <b>${esc(SERVER.name())}</b> · <button class="linkbtn" data-a="rename">Change name or avatar</button></p>` : ''}
       ${!canWrite ? `<p class="err">You can look around, but playing needs Contributor access. Ask the page’s owner to share it with you that way.</p>` : ''}
       ${err ? `<p class="err">${esc(err)}</p>` : ''}
     </div>
@@ -1512,7 +1526,7 @@ function rulesBlock(k = 'classic') {
     'The first person at the table is the room leader. They choose the mode, level and deck size, start the game, move it on between rounds and can remove players. If the leader drops off for a couple of minutes, the next person to have joined takes over until they’re back.',
     `Each round one player is the guesser. They pick a number from 1 to 5 without seeing the card, and that card’s ${it}${ph ? ' (up to five words)' : ''} goes to everyone else.`,
     `Everyone else secretly writes a clue: ${ph ? '<b>up to three words</b>' : '<b>one word</b>'}. No talking about clues on the call!`,
-    ph ? 'Clues are compared: any two that share a word, in any form, are struck out (little words like <i>the</i>, <i>of</i> and <i>not</i> don’t count), and so is any clue that uses a word from the phrase. The clue-givers can strike or keep any clue by hand, for rule breakers like translations or made-up words.'
+    ph ? 'Clues are compared: any two that share at least two words, in any form, are struck out (little words like <i>the</i>, <i>of</i> and <i>not</i> don’t count), and so is any clue that uses a word from the phrase. The clue-givers can strike or keep any clue by hand, for rule breakers like translations or made-up words.'
       : 'Clues are compared: any that match each other are struck out, including other forms of the same word (run, running, ran), along with ones too close to the mystery word. The clue-givers can strike or keep any clue by hand, for rule breakers like translations or made-up words.',
     `The guesser sees only the surviving clues and gets one guess, or can pass.${ph ? ' A guess counts if it has the phrase’s words: capitals, <i>a</i>, <i>an</i>, <i>the</i> and plurals don’t matter.' : ' A plural of the word counts too.'}`,
     'Right: the card is won. Pass: the card is lost. Wrong: that card <em>and</em> the next one are lost. On the final card, a wrong guess gives back a won card.',
@@ -1658,9 +1672,9 @@ function coach(d) {
     pick: isG ? [`You’re the guesser this round. Everyone else will see a secret ${noun()} that you can’t.`, `Pick any number. It only decides which of five ${noun()}s your team gets, so it’s pure luck.`]
       : [`${g} is the guesser this round. As soon as they pick a number, you’ll see a secret ${noun()} that they can’t.`, `Your job will be to help them guess it with ${isPhrases() ? 'a clue of up to three words' : 'a one-word clue'}.`],
     clues: isG ? ['Your teammates are each writing one clue for your word right now.', 'Chat on the call while you wait, just not about the word or the clues.']
-      : [`Write ${isPhrases() ? '<b>up to three words</b>' : '<b>one word</b>'} that will help ${g} guess <b>${esc(T.word)}</b>.`, isPhrases() ? 'The twist: if a teammate uses any of the same words, both clues get crossed out, and no word from the phrase is allowed.' : 'The twist: if a teammate writes the same clue, both get crossed out. The most obvious clue is the riskiest. Try something helpful but a little unexpected.', 'Keep your clue to yourself. No hints on the call!'],
+      : [`Write ${isPhrases() ? '<b>up to three words</b>' : '<b>one word</b>'} that will help ${g} guess <b>${esc(T.word)}</b>.`, isPhrases() ? 'The twist: if a teammate uses at least two of the same words, both clues get crossed out, and no word from the phrase is allowed.' : 'The twist: if a teammate writes the same clue, both get crossed out. The most obvious clue is the riskiest. Try something helpful but a little unexpected.', 'Keep your clue to yourself. No hints on the call!'],
     review: isG ? ['Your teammates are checking for dupes: clues that match each other get crossed out before you see anything.', 'Almost your turn.']
-      : [`${isPhrases() ? 'Clues that share a word' : 'Matching clues'} are crossed out automatically. That’s a dupe.`, `Also cross out anything that breaks the rules: the ${noun()} itself, a translation, a deliberate misspelling or a made-up word. Click <b>Keep it</b> if the computer got one wrong.`, `When you agree, show what’s left to ${g}.`],
+      : [`${isPhrases() ? 'Clues that share at least two words' : 'Matching clues'} are crossed out automatically. That’s a dupe.`, `Also cross out anything that breaks the rules: the ${noun()} itself, a translation, a deliberate misspelling or a made-up word. Click <b>Keep it</b> if the computer got one wrong.`, `When you agree, show what’s left to ${g}.`],
     guess: isG ? ['These are the clues that survived. Crossed-out clues are hidden from you.', 'You get one guess. In a real game, a wrong guess costs two cards and passing costs one, so pass if you’re really stuck.']
       : [`${g} sees only the clues that survived.`, 'Poker faces on camera! No reactions or hints until they guess.'],
     result: ['That’s a full round. In the real game you play through a deck of cards together, and each correct guess wins one.', 'The guesser role rotates every round, so everyone gets a turn.',
@@ -1740,7 +1754,7 @@ function stageView(d) {
       <div class="clues">${d.givers.map((id, i) => { const ok = d.cur.some(c => c.by === id); return `<div class="clue ${ok ? 'done' + fresh('rd' + code + T.game + d.r + id) : 'blank'}" style="--i:${i}"><div class="t">${ok ? 'Ready' : 'Writing…'}</div><div class="by">${av(id)}${esc(nm(id))}</div></div>`; }).join('')}</div>
       ${L && done ? `<div class="row">${stop}</div>` : ''}${join}`;
     const mine = d.cur.find(c => c.by === me);
-    return `<div><h2 class="phase">Write a clue for ${esc(gName)}</h2><p class="sub">${ph ? 'Up to three words, none of them from the phrase. If anyone else uses one of your words, you both get stamped out, so be original.' : 'One word only. If someone else writes the same thing, you both get stamped out, so be original.'}</p></div>
+    return `<div><h2 class="phase">Write a clue for ${esc(gName)}</h2><p class="sub">${ph ? 'Up to three words, none of them from the phrase. If another clue shares at least two words with yours, you both get stamped out, so be original.' : 'One word only. If someone else writes the same thing, you both get stamped out, so be original.'}</p></div>
       <div class="mystery${fresh('w' + code + T.game + d.r + T.word, ' flip')}"><span class="lbl">The mystery ${N1}</span>${wv(T.word)}</div>
       <form class="form" id="cluef"><input type="text" id="cluein" maxlength="${ph ? 60 : 24}" autocomplete="off" spellcheck="false" placeholder="${ph ? 'Your clue, up to 3 words' : 'Your one-word clue'}" aria-label="${ph ? 'Your clue, up to three words' : 'Your one-word clue'}" value="${esc(mine?.text || '')}">
         <button class="btn pri" type="submit" ${busy ? 'disabled' : ''}>${mine ? 'Change clue' : 'Lock it in'}</button></form>
@@ -1753,7 +1767,7 @@ function stageView(d) {
     if (isG || !inRound) return `<div><h2 class="phase">Clues are being compared</h2><p class="sub">${isG ? 'Your teammates are checking for dupes. Hang tight.' : 'The clue-givers are checking for dupes.'}</p></div>
       <div class="mystery back"><span class="lbl">Mystery ${N1}</span><span class="w">?</span></div>${join}`;
     const live = j.filter(c => !c.cancel).length;
-    return `<div><h2 class="phase">Check for dupes</h2><p class="sub">${ph ? 'Clues that share a word are struck automatically.' : 'Matching clues are struck automatically.'} Strike anything else that breaks the rules, or keep one the computer got wrong. Talk it over without saying the clues out loud.${modeOf(T).sab && !T.practice ? ' Anything you strike or keep shows your name.' : ''}</p></div>
+    return `<div><h2 class="phase">Check for dupes</h2><p class="sub">${ph ? 'Clues that share at least two words are struck automatically.' : 'Matching clues are struck automatically.'} Strike anything else that breaks the rules, or keep one the computer got wrong. Talk it over without saying the clues out loud.${modeOf(T).sab && !T.practice ? ' Anything you strike or keep shows your name.' : ''}</p></div>
       <div class="mystery slim"><span class="lbl">The mystery ${N1}</span>${wv(T.word)}</div>
       <div class="clues">${j.map((c, i) => clueCard(c, { by: true, toggle: true, i })).join('')}</div>
       <div class="row"><button class="btn pri" data-a="show" ${busy ? 'disabled' : ''}>Show ${live} ${live === 1 ? 'clue' : 'clues'} to ${esc(gName)}</button></div>`;
@@ -1822,7 +1836,8 @@ function render() {
   else if (mode === 'nodb') html = `<div class="load"><h2 class="phase">Can’t reach the game server</h2><p class="sub" style="margin:12px auto">This game keeps the table in sync for everyone, so it has to be opened from the No Dupes server (or from claude.ai while signed in). Check the link, or try again in a moment.</p></div>`;
   else if (mode === 'nowords') html = `<div class="load"><h2 class="phase">The word list didn’t load</h2><p class="sub" style="margin:12px auto">Reload the page to try again. If you host the game, check that words.js is in the same folder as index.html.</p></div>`;
   else if (mode === 'name') html = `<section class="panel namebox"><h2 class="phase">What should we call you?</h2>
-      <p class="sub">Your teammates see this name at the table.</p>
+      <p class="sub">Choose a name and an avatar for your teammates to see.</p>
+      <div class="avatar-grid" role="group" aria-label="Choose your avatar">${AVATARS.map(([id, face, label]) => `<button type="button" class="avatar-choice" data-a="avatar" data-id="${id}" aria-pressed="${selectedAvatar === id}"><span class="face" aria-hidden="true">${face}</span><small>${label}</small></button>`).join('')}</div>
       <form class="form" id="namef" style="margin-top:16px"><input type="text" id="namein" maxlength="24" autocomplete="nickname" placeholder="Your name" aria-label="Your name" value="${esc(SERVER?.name() || '')}">
         <button class="btn pri" type="submit">Let’s play</button></form>${err ? `<p class="err">${esc(err)}</p>` : ''}</section>`;
   else if (mode === 'home') html = homeView();
@@ -1883,7 +1898,8 @@ document.addEventListener('click', e => {
     if (!isArmed(k)) { armed.key = k; armed.at = Date.now(); render(); setTimeout(render, 4100); return; }
     armed.key = '';
   }
-  if (a === 'pick') A.pick(+b.dataset.i);
+  if (a === 'avatar') { selectedAvatar = b.dataset.id; render(); }
+  else if (a === 'pick') A.pick(+b.dataset.i);
   else if (a === 'pass') A.guess(null);
   else if (a === 'toggle') A.toggle(b.dataset.id);
   else if (a === 'kick') A.kick(b.dataset.id);
@@ -1901,15 +1917,16 @@ document.addEventListener('submit', e => {
   const id = e.target.id;
   if (id === 'joinf') { const c = $('#joincode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length >= 4) location.hash = 'table-' + c; else toast('Table codes are 4 letters.'); }
   if (id === 'cluef') {
-    // One word, or up to three in the phrase modes. Every word is checked on its own.
+    // Clues contain one word, or up to three words in Phrases mode.
     const v = $('#cluein').value.trim().replace(/\s+/g, ' '), many = isPhrases(), words = v.split(' ');
     if (!v) return toast('Type a clue first.');
-    if (words.length > (many ? 3 : 1)) return toast(many ? 'Three words at most.' : 'Just one word, no spaces.');
-    // A hyphen or dash joins two words into one (big-apple), so it is refused like a space.
-    if (/\p{Pd}/u.test(v)) return toast(many ? 'No hyphens. Use separate words.' : 'Just one word. No hyphens.');
-    if (!words.every(w => /^[\p{L}\p{N}'’]+$/u.test(w))) return toast('Letters and numbers only.');
-    // Capitals inside a word join two words into one (BigApple, bigApple). Only Capitalised or ALL-CAPS words pass.
-    if (words.some(w => w.slice(1) !== w.slice(1).toLowerCase() && w !== w.toUpperCase())) return toast(many ? 'No capitals in the middle of a word: type McDonalds as Mcdonalds.' : 'Just one word. No capitals in the middle: type McDonalds as Mcdonalds.');
+    if ((many ? wordsOf(v).length : words.length) > (many ? 3 : 1)) return toast(many ? 'Three words at most.' : 'Just one word, no spaces.');
+    if (many && !wordsOf(v).length) return toast('Include at least one word or number.');
+    // Classic clues cannot join words with hyphens.
+    if (!many && /\p{Pd}/u.test(v)) return toast('Just one word. No hyphens.');
+    if (!many && !words.every(w => /^[\p{L}\p{N}'’]+$/u.test(w))) return toast('Letters and numbers only.');
+    // Classic clues cannot join words with internal capitals.
+    if (!many && words.some(w => w.slice(1) !== w.slice(1).toLowerCase() && w !== w.toUpperCase())) return toast('Just one word. No capitals in the middle: type McDonalds as Mcdonalds.');
     if (isSniff()) {
       const r = sround();
       if (r.cur.some(c => norm(c.text) === norm(v) || sameForms(c.text, v))) return toast('Already said, in some form. Try another clue.');
@@ -1924,7 +1941,8 @@ document.addEventListener('submit', e => {
     const v = $('#namein').value.trim().replace(/\s+/g, ' ').slice(0, 24);
     if (!v) return toast('Type a name first.');
     err = ''; mode = 'loading'; render();
-    SERVER.setName(v).then(() => route(), () => { mode = 'name'; err = 'Couldn’t reach the server. Give it another try.'; render(); });
+    localStorage.setItem(AVATAR_KEY, selectedAvatar);
+    Promise.all([SERVER.setName(v), code && members.some(m => m.id === me) ? mref(me).update({ avatar: selectedAvatar }) : Promise.resolve()]).then(() => route(), () => { mode = 'name'; err = 'Couldn’t reach the server. Give it another try.'; render(); });
   }
 });
 window.addEventListener('hashchange', route);

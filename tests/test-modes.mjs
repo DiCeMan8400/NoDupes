@@ -215,26 +215,31 @@ async function phrasesPart(s) {
   await ana.waitFor(`document.getElementById('cluein')`, 5000);
   check('the card shows the phrase in the smaller size', await ana.has('.mystery .w.ph'));
   const mine = async () => (await s.clues(code)).filter(c => c.by === 'u-ana').map(c => c.text);
-  for (const [w, msg] of [['one two three four', 'Three words at most'], ['big-apple pie', 'No hyphens'], ['BigApple tree', 'No capitals in the middle'], ['two & three', 'Letters and numbers only']]) {
+  for (const [w, msg] of [['one two three four', 'Three words at most'], ['one-two-three-four', 'Three words at most'], ['!!!', 'Include at least one word']]) {
     await ana.submit('cluef', 'cluein', w);
     const tt = await ana.text('#toast');
     check(`"${w}" is refused`, !(await mine()).length && tt.includes(msg), tt);
   }
+  for (const clue of ['big-apple pie!', 'BigApple & tree', 'Sweet treat now']) {
+    await ana.submit('cluef', 'cluein', clue);
+    check(`phrase clue accepts ${clue}`, (await mine()).join() === clue, (await mine()).join());
+  }
   await s.clue(code, 'u-cal', 'basket ride');
-  await ana.submit('cluef', 'cluein', 'Sweet treat now');
-  check('three plain words are accepted', (await mine()).join() === 'Sweet treat now', (await mine()).join());
+  await ana.click('[data-a="review"]');
 
   console.log('--- Dupes between phrase clues');
   await ana.waitFor(`document.querySelector('[data-a="show"]')`, 10000);
   const t = await s.table(code), r = (t.history || []).length;
   await s.update(code, { word: 'piece of cake' });
-  const extra = { 'u-t1': 'birthday party', 'u-t2': 'party hat', 'u-t3': 'cakes', 'u-t4': 'easy task', 'u-t5': 'the end', 'u-t6': 'an ending', 'u-t7': 'simple', 'u-t8': 'pieceful' };
+  const extra = { 'u-t1': 'yellow zebra', 'u-t2': 'zebra stripe', 'u-t3': 'cakes', 'u-t4': 'easy task', 'u-t5': 'the end', 'u-t6': 'an ending', 'u-t7': 'simple', 'u-t8': 'pieceful', 'u-t12': 'GREEN birthday-party!', 'u-t13': 'birthday party hats', 'u-t14': 'solo', 'u-t15': 'solo' };
   for (const [by, text] of Object.entries(extra)) await s.post('/api/write', { op: 'set', path: `tables/${code}/clues/${t.game}-${r}-${by}`, data: { game: t.game, round: r, by, text } });
   await ana.waitFor(`[...document.querySelectorAll('.clue .t')].some(e => e.textContent === 'pieceful')`, 5000);
   const cards = await ana.run(`Object.fromEntries([...document.querySelectorAll('.clues .clue')].map(c => [c.querySelector('.t').textContent, { out: c.classList.contains('out'), why: c.querySelector('.why')?.textContent || '', stamp: c.querySelector('.stamp')?.textContent || '' }]))`);
   const say = w => `${w}: ${cards[w]?.out ? 'struck' : 'kept'}${cards[w]?.why ? ' (' + cards[w].why + ', ' + cards[w].stamp + ')' : ''}`;
-  check('"birthday party" and "party hat" share a word: both are dupes', cards['birthday party']?.out && cards['party hat']?.out && cards['party hat'].stamp === 'Dupe!', `${say('birthday party')}; ${say('party hat')}`);
-  check('"the end" and "an ending" share a word in another form', cards['the end']?.out && cards['an ending']?.out, `${say('the end')}; ${say('an ending')}`);
+  check('one shared word stays', !cards['yellow zebra']?.out && !cards['zebra stripe']?.out, `${say('yellow zebra')}; ${say('zebra stripe')}`);
+  check('two shared words are dupes', cards['GREEN birthday-party!']?.out && cards['birthday party hats']?.out, `${say('GREEN birthday-party!')}; ${say('birthday party hats')}`);
+  check('matching single-word clues stay', !cards.solo?.out, say('solo'));
+  check('one shared word in another form stays', !cards['the end']?.out && !cards['an ending']?.out, `${say('the end')}; ${say('an ending')}`);
   check('"cakes" uses a word from "piece of cake"', cards.cakes?.out && /word from the phrase/.test(cards.cakes.why), say('cakes'));
   check('"pieceful" contains a word from the phrase', cards.pieceful?.out, say('pieceful'));
   check('"easy task" and "simple" stay', cards['easy task'] && !cards['easy task'].out && cards.simple && !cards.simple.out, `${say('easy task')}; ${say('simple')}`);

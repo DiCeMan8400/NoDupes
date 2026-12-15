@@ -9,7 +9,7 @@ A word game for remote teams on a video call. Everyone writes a clue to help one
 | Mode | Players | How it plays |
 |---|---|---|
 | **Classic** | Co-op, 3 to 10 | One player guesses a secret word from everyone else's one-word clues. Matching clues cancel out, and so do other forms of the same word (*run*, *running*, *ran*). 1,755 words across Easy, Medium and Hard. |
-| **Phrases** | Co-op, 3 to 10 | The secret is a phrase of up to five words, and clues can be up to three words. Two clues that share any word both cancel out, and no word from the phrase is allowed. 420 phrases. |
+| **Phrases** | Co-op, 3 to 10 | The secret is a phrase of up to five words, and clues can be up to three words. Two clues that share at least two meaningful words both cancel out, and no word from the phrase is allowed. Clues and guesses can use capitals and punctuation. 420 phrases. |
 | **Parameter Sniffing** | Points, 4 to 10 | Everyone sees a topic and its 16 words, and everyone but the sniffer knows which word is the secret. Clues go round in turn, then the table talks for 90 seconds and votes. A caught sniffer can still score by naming the word. 60 topics; 5, 8 or 10 rounds. |
 
 Also at every table:

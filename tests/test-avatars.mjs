@@ -1,0 +1,30 @@
+import path from 'node:path';
+import { server, player, newTable, check, finish } from './harness.mjs';
+const [app, scratch] = process.argv.slice(2);
+try {
+  const s = await server(app, path.join(scratch, 'data-avatars'), 39119);
+  const ana = await player('Ana', { base: s.base, profile: path.join(scratch, 'edge-avatar-ana'), port: 9371 });
+  const ben = await player('Ben', { base: s.base, profile: path.join(scratch, 'edge-avatar-ben'), port: 9372 });
+  await ana.go(s.base + '/?as=Ana');
+  await ana.waitFor(`document.querySelector('[data-a="rename"]')`);
+  await ana.click('[data-a="rename"]');
+  check('twenty avatars include all three character groups', await ana.run(`document.querySelectorAll('.avatar-choice').length === 20 && ['sans','papyrus','toriel','louise','tina','bob','charlie','vaggie','niffty'].every(id => !!document.querySelector('[data-a="avatar"][data-id="'+id+'"]'))`));
+  await ana.shot(path.join(scratch, 'avatars.png'));
+  await ana.click('[data-a="avatar"][data-id="sans"]');
+  await ana.submit('namef', 'namein', 'Ana');
+  await ana.waitFor(`!!document.querySelector('[data-a="create"]')`);
+  const code = await newTable(ana);
+  await ben.go(`${s.base}/?as=Ben#table-${code}`);
+  await ben.waitFor(`!!document.querySelector('[data-a="join"]')`);
+  await ben.click('[data-a="join"]');
+  const shown = await ben.waitFor(`!!document.querySelector('.pl .av svg')`, 8000);
+  check('another player sees the selected avatar', !!shown);
+  check('the saved seat contains the selected avatar', (await s.get(`/api/doc?path=tables/${code}/members/u-ana`)).data?.avatar === 'sans');
+  await ana.click('[data-a="rename"]');
+  await ana.click('[data-a="avatar"][data-id="papyrus"]');
+  await ana.submit('namef', 'namein', 'Ana');
+  const changed = await ben.waitFor(`members.find(m => m.id === 'u-ana')?.avatar === 'papyrus'`, 8000);
+  check('changing avatar at the table updates the other player', !!changed);
+  check('no page errors', !ana.errors.length && !ben.errors.length, [...ana.errors, ...ben.errors].join(' / ').slice(0, 300));
+} catch (e) { check('test ran to the end', false, e.stack); }
+finish();
