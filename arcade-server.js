@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { arcadeClues } from './arcade-bot-clues.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const sandbox = { window: {} }; vm.runInNewContext(fs.readFileSync(new URL('./public/arcade-topics.js', import.meta.url), 'utf8'), sandbox);
@@ -6,6 +7,11 @@ const normalize = s => s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, 
 const decks = Object.fromEntries(Object.entries(sandbox.window.NODUPES_ARCADE).map(([topic,line]) => [topic, [...new Map(line.split(/\s+/).map(pair => { const [word,hint] = pair.split('='); return [normalize(word), {word:normalize(word),hint}]; })).values()]]));
 const shuffle = a => { a = [...a]; for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; };
 const fail = message => { throw Object.assign(new Error(message), {status:403}); };
+export function informedArcadeClue(word, primary, choices, clues) {
+ const used = new Set(clues.map(c => normalize(c.text)));
+ const candidates = [...new Set([primary, ...(arcadeClues[word] || [])])].filter(hint => typeof hint === 'string' && /^[a-z]{2,24}$/.test(hint) && !used.has(hint) && !choices.some(answer => hint === answer || (answer.length >= 4 && hint.includes(answer))));
+ return candidates.length ? candidates[crypto.randomInt(candidates.length)] : null;
+}
 export function arcadeEngine({docs, save, broadcast}) {
  const table = code => docs().get(`tables/${code}`);
  const people = code => [...docs()].filter(([p])=>p.startsWith(`tables/${code}/members/`)).map(([p,d])=>({id:p.split('/').pop(),...d})).filter(m=>!m.bot&&!m.id.startsWith('bot-')).sort((a,b)=>a.joined-b.joined);
@@ -67,10 +73,10 @@ export function arcadeEngine({docs, save, broadcast}) {
   try {
    const seated=new Set(people(code).map(m=>m.id));
    if(['sclues','discuss','svote','sguess'].includes(t.phase)&&r.order.some(id=>!id.startsWith('bot-')&&!seated.has(id))){if(!seated.size)return;if(t.phase==='sguess'){finish(code,true,null);}else{deal(code);}changed(code);return;}
-   if(t.phase==='sclues'){const id=r.order[r.clues.length];if(id?.startsWith('bot-')){let clue;if(id===r.sniffer){clue=infiltratorClue(r.clues);}else{const known=decks[r.topic].find(x=>x.word===r.grid[r.secret])?.hint;clue=known&&!r.clues.some(c=>c.text===known)&&!r.grid.includes(known)?known:infiltratorClue(r.clues);}addClue(code,id,clue);changed(code);}}
+   if(t.phase==='sclues'){const id=r.order[r.clues.length];if(id?.startsWith('bot-')){let clue;if(id===r.sniffer){clue=infiltratorClue(r.clues);}else{const word=r.grid[r.secret],primary=decks[r.topic].find(x=>x.word===word)?.hint;clue=informedArcadeClue(word,primary,r.grid,r.clues);if(!clue)throw new Error('No unused informed clue for '+word);}addClue(code,id,clue);changed(code);}}
    if(t.phase==='discuss'&&Date.now()>=r.discussUntil){t.phase='svote';changed(code);}
    if(t.phase==='svote'){let added=false;for(const id of r.order.filter(id=>id.startsWith('bot-')))if(!r.botVotes[id]){r.botVotes[id]=shuffle(r.order.filter(x=>x!==id))[0];added=true;}if(added)changed(code);}
-   if(t.phase==='sguess'&&r.sniffer.startsWith('bot-')){const clues=r.clues.filter(c=>c.by!==r.sniffer).map(c=>c.text),scored=r.grid.map((word,index)=>({index,score:clues.includes(decks[r.topic].find(x=>x.word===word)?.hint)?1:0})).sort((a,b)=>b.score-a.score);finish(code,true,scored[0].index);changed(code);}
+   if(t.phase==='sguess'&&r.sniffer.startsWith('bot-')){const clues=r.clues.filter(c=>c.by!==r.sniffer).map(c=>c.text),scored=r.grid.map((word,index)=>({index,score:clues.filter(clue=>[decks[r.topic].find(x=>x.word===word)?.hint,...(arcadeClues[word]||[])].includes(clue)).length})).sort((a,b)=>b.score-a.score);finish(code,true,scored[0].index);changed(code);}
   }catch(e){console.error('Arcade bot:',e.message);}
  }
  const timer=setInterval(()=>{for(const [p,t]of docs())if(/^tables\/[A-Z0-9]{4,8}$/.test(p)&&t.mode==='arcade')tick(p.split('/')[1]);},600);timer.unref();
