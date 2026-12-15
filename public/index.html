@@ -189,7 +189,7 @@ button.rrow{cursor:pointer;border-radius:6px}button.rrow:hover:not(:disabled){ba
 .board{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .board li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;border-bottom:1.5px dashed color-mix(in srgb,var(--line) 35%,transparent)}
 .board .bn{display:flex;align-items:center;gap:10px;font-weight:700}.board .pts{font:700 18px "JetBrains Mono",ui-monospace,Consolas,monospace}.board .top .pts{color:var(--good)}
-.mcard.sqpic{background:#0e1428;color:#ffd23f;font:700 14px "JetBrains Mono",ui-monospace,Consolas,monospace;padding:4px}
+.mcard.arcadepic{background:#261245;color:#ffe66d;font:900 15px/1 Outfit,sans-serif;border-color:#ff66ca;box-shadow:3px 3px 0 #33e6e0}.arcade-panel{border-color:#ff66ca;box-shadow:5px 5px 0 #6e2bc0}.arcade-panel .sqbar{background:#36145d;color:#ffe66d}.arcade-query{display:grid;gap:5px;padding:18px;background:linear-gradient(125deg,#33115b,#102e59);color:#8ffff1;font:700 13px Outfit,sans-serif;letter-spacing:.08em}.arcade-query strong{font:24px "Bowlby One",sans-serif;color:#fff;letter-spacing:0}.arcade-panel .rrow.hit{background:#ffe66d}.mcard.sqpic{background:#0e1428;color:#ffd23f;font:700 14px "JetBrains Mono",ui-monospace,Consolas,monospace;padding:4px}
 @media(prefers-reduced-motion:no-preference){.caret{animation:caret 1s steps(1) infinite}@keyframes caret{50%{opacity:0}}}
 /* mode choice: four tiles in two columns (one on a phone); align-items:start keeps an opened tile from stretching its neighbour */
 .modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
@@ -371,6 +371,7 @@ header .btn.ghost.armed{border-color:#ffc6d1;color:#ffc6d1}
 <script src="phrases.js?v=1"></script>
 <script src="topics.js?v=1"></script>
 <script src="sniff-clues.js?v=1"></script>
+<script src="arcade-topics.js?v=1"></script>
 <script src="avatars.js?v=1"></script>
 <script>
 {
@@ -393,6 +394,10 @@ const parseTopics = t => Object.fromEntries(String(t || '').split('\n').map(l =>
   .map(l => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).split(',').map(s => s.trim()).filter(Boolean)]; }).filter(([k, v]) => k && v.length === 16));
 const TDECKS = Object.fromEntries(Object.keys(LEVELS).map(k => [k, parseTopics(window.NODUPES_TOPICS?.[k])]));
 // A missing or short topics.js only turns Parameter Sniffing off.
+const ARCADE_HINTS = Object.fromEntries(Object.entries(window.NODUPES_ARCADE || {}).map(([topic, line]) => [topic, Object.fromEntries(line.split(/\s+/).map(pair => { const [word, hint] = pair.split('='); return [word, [hint]]; }))]));
+const ARCADE_DECK = Object.fromEntries(Object.entries(ARCADE_HINTS).map(([topic, hints]) => [topic, Object.keys(hints)]).filter(([, words]) => words.length === 16));
+const arcadeReady = Object.keys(ARCADE_DECK).length >= 10;
+const topicDeck = t => modeKey(t) === 'arcade' ? ARCADE_DECK : TDECKS[levelOf(t)];
 const topicsReady = Object.values(TDECKS).every(d => Object.keys(d).length >= 10);
 // The leader picks a mode on the table's first screen. `short` is the line on the mode's tile and in the room setup;
 // `detail` is what the tile shows when opened; `blurb` describes the mode on the start page.
@@ -403,10 +408,13 @@ const MODES = {
   phrases: { name: 'Phrases', phrases: true, short: 'Guess a phrase of up to five words.',
     blurb: 'The secret is a phrase of up to five words, like <i>piece of cake</i>, and clues can be up to three words. Share two or more words with another clue and both are out.',
     detail: ['The secret is a phrase of up to five words, like <i>piece of cake</i> or <i>hot air balloon</i>.', 'Clues can be up to three words, but sharing two or more words with another clue cancels both, and no word from the phrase is allowed.', 'A guess counts if it has the phrase’s words. Capitals, <i>a</i>, <i>an</i>, <i>the</i> and plurals don’t matter.', 'A harder, wordier game for groups who know Classic.'] },
+  arcade: { name: 'Arcade Afterparty', sniff: true, arcade: true, short: 'A secret fandom. One player is bluffing.',
+    blurb: 'Enter a neon world of games, anime and pop culture. One player is the infiltrator: trade clues, spot the bluff and protect the secret.',
+    detail: ['Explore 16-answer boards inspired by games, anime and pop culture.', 'One player is the infiltrator and does not know the secret. Everyone gives a one-word clue.', 'Discuss and vote to catch the infiltrator. If caught, they can still score by naming the secret.', 'Play with friends or bots over 5, 8 or 10 rounds.'] },
   sniff: { name: 'Parameter Sniffing', sniff: true, short: 'One of you didn’t get the word. Sniff them out.',
     blurb: 'Everyone gets the secret word except one player, the sniffer. Take turns giving one-word clues, talk it over, then vote. Catch the sniffer before they work out the word.',
     detail: ['Everyone sees a topic and its 16 words. All but one of you also get the secret word, the parameter.', 'The one who didn’t is the sniffer: they read everyone else’s clues and try to blend in.', 'Take turns giving a one-word clue that proves you know the word without giving it away, then talk it over and vote.', 'Catch the sniffer and the team scores, unless they can name the word. Points add up over the rounds.'] } };
-const MODE_READY = { classic: true, phrases: phrasesReady, sniff: topicsReady };
+const MODE_READY = { classic: true, phrases: phrasesReady, sniff: topicsReady, arcade: arcadeReady };
 // Tables set to the saboteur modes this game used to have now play Parameter Sniffing.
 const modeKey = t => { const k = ['saboteur', 'phrasesSab'].includes(t?.mode) ? 'sniff' : String(t?.mode); return Object.hasOwn(MODES, k) && MODE_READY[k] ? k : 'classic'; };
 const modeOf = t => MODES[modeKey(t)];
@@ -429,6 +437,15 @@ const tooFew = () => members.length < MIN_PLAYERS;
 const SNIFF_MIN = 4, DISCUSS_MS = 90e3;
 const sniffReady = () => members.length >= SNIFF_MIN;
 const BOT_NAMES = ['Byte', 'Bloop', 'Zip', 'Widget', 'Noodle', 'Pixel'];
+const ARCADE_BOT_NAMES = `Kirby|Totoro|Sailor Moon|Groot|Pikachu|Luffy|Mario|Luigi|Peach|Yoshi|Link|Zelda|Samus|Fox|Isabelle|Bowser|Wario|Sonic|Tails|Knuckles|Shadow|Amy|Crash|Spyro|Lara Croft|Kratos|Aloy|Geralt|Ciri|Cloud|Tifa|Aerith|Sephiroth|Chocobo|Moogle|Sora|Riku|Kairi|Master Chief|Cortana|Tracer|D.Va|Mercy|Widowmaker|Jinx|Vi|Caitlyn|Ekko|Pac-Man|Mega Man|Ryu|Chun-Li|Ken|Scorpion|Sub-Zero|Rayman|Shovel Knight|Sans|Papyrus|Cuphead|Mugman|Steve|Alex|Creeper|Enderman|Stardew Farmer|Marnie|Leah|Abigail|Naruto|Sasuke|Sakura|Kakashi|Hinata|Goku|Vegeta|Bulma|Piccolo|Gohan|Tanjiro|Nezuko|Zenitsu|Inosuke|Deku|All Might|Ochaco|Bakugo|Todoroki|Ichigo|Rukia|Gon|Killua|Kurapika|Edward Elric|Alphonse|Spike Spiegel|Faye Valentine|Vash|Saitama|Genos|Mob|Reigen|Chopper|Nami|Zoro|Robin|Sanji|Ace|Jiji|Calcifer|Howl|Kiki|No-Face|Appa|Momo|Aang|Katara|Toph|Zuko|Iroh|Batman|Robin Hood|Wonder Woman|Flash|Hulk|Thor|Loki|Rocket|Darth Vader|Yoda|Chewbacca|R2-D2|Leia|Grogu|Mando|Spock|Data|Worf|Godzilla|King Kong|Gizmo|Shrek|Donkey|Fiona|Stitch|Wall-E|Buzz Lightyear|Woody|Dory|Nemo`.split('|');
+// The room code seeds a stable shuffle so every player sees the same distinct bot names.
+function arcadeBotNames() {
+  let seed = 2166136261; for (const c of String(code || '')) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0;
+  const names = [...ARCADE_BOT_NAMES];
+  for (let i = names.length - 1; i > 0; i--) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; const j = seed % (i + 1); [names[i], names[j]] = [names[j], names[i]]; }
+  return names;
+}
+const botName = id => (modeOf(T).arcade ? arcadeBotNames() : BOT_NAMES)[botIndex(id)];
 const botId = i => `bot-${i}`;
 const isBot = id => /^bot-[0-5]$/.test(String(id));
 const botIndex = id => Number(String(id).slice(4));
@@ -535,8 +552,8 @@ function sniffLegal(clue, grid) {
     sameForms(w, clue) || (w.length >= 4 && clue.includes(w)) || (clue.length >= 4 && w.includes(clue)));
 }
 function sniffBotDeck(topic, grid) {
-  const broad = (window.NODUPES_SNIFF_TOPICS?.[topic] || []).filter(c => sniffLegal(c, grid));
-  const specific = window.NODUPES_SNIFF_WORDS?.[topic] || {};
+  const broad = (ARCADE_HINTS[topic] ? ['fandom', 'legendary', 'iconic', 'adventure', 'fictional', 'popular', 'classic', 'memorable', 'creative', 'favorite'] : (window.NODUPES_SNIFF_TOPICS?.[topic] || [])).filter(c => sniffLegal(c, grid));
+  const specific = ARCADE_HINTS[topic] || window.NODUPES_SNIFF_WORDS?.[topic] || {};
   const deck = Object.fromEntries(grid.map(word => [word, (specific[word] || botCandidates(word))
     .filter(c => sniffLegal(c, grid) && !broad.some(b => sameForms(b, c)))]));
   return { broad, deck };
@@ -749,8 +766,8 @@ function sniffScores() {
   for (const h of T.history) if (!h.practice) for (const [id, v] of Object.entries(h.points)) pts[id] = (pts[id] || 0) + (Number(v) || 0);
   return pts;
 }
-const nm = id => id === me ? 'You' : (isBot(id) ? BOT_NAMES[botIndex(id)] : names[id] || 'Someone');
-const nmLower = id => id === me ? 'you' : (isBot(id) ? BOT_NAMES[botIndex(id)] : names[id] || 'someone');
+const nm = id => id === me ? 'You' : (isBot(id) ? botName(id) : names[id] || 'Someone');
+const nmLower = id => id === me ? 'you' : (isBot(id) ? botName(id) : names[id] || 'someone');
 async function resolveNames(ids) {
   const miss = ids.filter(i => i && i !== me && !isBot(i) && !names[i]);
   if (!miss.length || !user?.profiles) return;
@@ -1228,7 +1245,7 @@ function startGame(practice) {
 // A new deal for round r of Parameter Sniffing: a topic this game hasn't had, its words in a fresh order, the
 // parameter, a sniffer (not last round's, when there's a choice) and a random first player. Practice is always easy.
 function sniffDeal(game, r, deal, practice, hist) {
-  const deck = TDECKS[practice ? 'easy' : levelOf(T)], used = new Set([...hist.map(h => h.topic), T.topic]);
+  const deck = modeKey(T) === 'arcade' ? ARCADE_DECK : TDECKS[practice ? 'easy' : levelOf(T)], used = new Set([...hist.map(h => h.topic), T.topic]);
   const topics = Object.keys(deck), fresh = topics.filter(t => !used.has(t)), topic = shuffle(fresh.length ? fresh : topics)[0];
   const people = members.map(m => m.id), last = hist.at(-1)?.sniffer, pool = people.length > 1 ? people.filter(id => id !== last) : people;
   const sniffer = pool[Math.floor(Math.random() * pool.length)], key = `${game}.${r}.${deal}`;
@@ -1287,7 +1304,7 @@ const A = {
   create: () => createTable(),
   // Opening a mode's tile is this viewer's own business; choosing a mode is the leader's, and moves the table on.
   modeInfo: k => { if (Object.hasOwn(MODES, k)) { modeOpen = modeOpen === k ? null : k; render(); } },
-  chooseMode: lead(k => Object.hasOwn(MODES, k) && (phrasesReady || !MODES[k].phrases) && ['mode', 'lobby'].includes(T?.phase)
+  chooseMode: lead(k => Object.hasOwn(MODES, k) && MODE_READY[k] && ['mode', 'lobby'].includes(T?.phase)
     && act(() => tref().update({ mode: k, phase: 'lobby' }))),
   changeMode: lead(() => T?.phase === 'lobby' && act(() => { modeOpen = modeKey(T); return tref().update({ phase: 'mode' }); })),
   // Taking a seat mid-round: sit this round out and join in from the next one.
@@ -1529,7 +1546,7 @@ const seenAt = new Map();
 const fresh = (k, cls = ' pop') => { const now = performance.now(), t = seenAt.get(k); if (t === undefined) { seenAt.set(k, now); return cls; } return now - t < 700 ? cls : ''; };
 const av = id => { if (isBot(id)) return `<span class="av bot" style="background:${hue(id)}" aria-hidden="true">${BOT_FACE}</span>`; const face = avatarFace(id === me ? selectedAvatar : members.find(m => m.id === id)?.avatar); return `<span class="av${face ? ' avatar-face' : ''}"${face ? ` data-avatar="${esc(id === me ? selectedAvatar : members.find(m => m.id === id)?.avatar)}"` : ''} style="background:${hue(id)}" aria-hidden="true">${face || esc((nm(id) || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '?')}</span>`; };
 // The mode tiles' little pictures: a clue card for the word games, a query editor for Parameter Sniffing.
-const modePic = k => `<span class="mpic" aria-hidden="true">${MODES[k].sniff ? '<span class="mcard sqpic"><b>@p</b> = ?</span>'
+const modePic = k => `<span class="mpic" aria-hidden="true">${MODES[k].arcade ? '<span class="mcard arcadepic">★<br>1UP</span>' : MODES[k].sniff ? '<span class="mcard sqpic"><b>@p</b> = ?</span>'
   : `<span class="mcard${MODES[k].phrases ? ' ph' : ''}">${MODES[k].phrases ? 'piece of cake' : 'sky'}</span>`}</span>`;
 let modeOpen = null; // the mode tile this viewer has opened
 // The mode tiles' heads are made one height, the tallest, so the four tiles line up however their text wraps.
@@ -1628,8 +1645,8 @@ function homeView() {
 
 // How to play, for one mode: Classic on the start page, the table's mode at a table, and on the mode screen the mode
 // whose tile is open. Left closed here; render() sets it to rulesOpen, so opening or closing it never changes the HTML.
-function sniffRules() {
-  return [`Gather ${SNIFF_MIN} to 10 people on a Teams call. One person starts a table and pastes the invite in the chat; everyone opens it and takes a seat.`,
+function sniffRules(arcade = false) {
+  const rules = [`Gather ${SNIFF_MIN} to 10 people on a Teams call. One person starts a table and pastes the invite in the chat; everyone opens it and takes a seat.`,
     'The first person at the table is the room leader. They choose the mode, level and number of rounds, start the game, move it on between rounds and can remove players.',
     'Each round everyone sees a topic and its 16 words. All but one of you also see which word is the secret: the <b>parameter</b>. The one who didn’t get it is the <b>sniffer</b>, and only they know it.',
     'Take turns, from a random first player, giving a <b>one-word clue</b> that shows you know the parameter without handing it to the sniffer. No repeating a clue that’s been given, in any form, and no saying the word itself.',
@@ -1639,10 +1656,11 @@ function sniffRules() {
     'Caught, and the sniffer gets one guess at the word. Right: the sniffer scores 1. Wrong: everyone else scores 1. Never caught: the sniffer scores 2.',
     'Play 5, 8 or 10 rounds, with a new sniffer each round. Most points at the end wins.',
     'A new table starts by choosing a mode, and the leader can change it from the room setup. First time? Choose <b>Start with a practice round</b>: a coach walks everyone through it, and it doesn’t score.'];
+  return arcade ? rules.map(arcadeWords) : rules;
 }
 function rulesBlock(k = 'classic') {
   const m = MODES[k] || MODES.classic, ph = m.phrases, it = ph ? 'phrase' : 'word';
-  const li = m.sniff ? sniffRules() : [
+  const li = m.sniff ? sniffRules(m.arcade) : [
     'Start a table and share the invite. Up to 10 people can play; bots fill the table to seven players when fewer people are seated.',
     'The first person at the table is the room leader. They choose the mode, level and deck size, start the game, move it on between rounds and can remove players. If the leader drops off for a couple of minutes, the next person to have joined takes over until they’re back.',
     `Each round one player is the guesser. They pick a number from 1 to 5 without seeing the card, and that card’s ${it}${ph ? ' (up to five words)' : ''} goes to everyone else.`,
@@ -1661,25 +1679,30 @@ function rulesBlock(k = 'classic') {
 /* ---------- Parameter Sniffing: screens ---------- */
 // The data look: the topic as a query with the secret word as its parameter @p, the 16 words as a results grid,
 // and the clues as a query log. Only people who know the word see @p filled in and its row marked.
-const sqPanel = (title, body) => `<div class="sq"><div class="sqbar"><span class="sqdots" aria-hidden="true"></span><span>${title}</span></div>${body}</div>`;
-const sqQuery = word => `<code class="sqcode"><span class="kw">SELECT</span> word <span class="kw">FROM</span> topics <span class="kw">WHERE</span> topic = <span class="str">'${esc(T.topic)}'</span> <span class="kw">AND</span> word = <span class="prm">@p</span>;<span class="cm"> -- @p = </span>${word == null ? '<span class="nul">NULL</span>' : `<span class="str">'${esc(word)}'</span>`}</code>`;
+const sqPanel = (title, body) => `<div class="sq${modeOf(T).arcade ? ' arcade-panel' : ''}"><div class="sqbar"><span class="sqdots" aria-hidden="true"></span><span>${title}</span></div>${body}</div>`;
+const sqQuery = word => modeOf(T).arcade ? `<div class="arcade-query"><span>★ CATEGORY SELECT</span><strong>${esc(T.topic)}</strong><span>SECRET ${word == null ? '???' : esc(word)}</span></div>` : `<code class="sqcode"><span class="kw">SELECT</span> word <span class="kw">FROM</span> topics <span class="kw">WHERE</span> topic = <span class="str">'${esc(T.topic)}'</span> <span class="kw">AND</span> word = <span class="prm">@p</span>;<span class="cm"> -- @p = </span>${word == null ? '<span class="nul">NULL</span>' : `<span class="str">'${esc(word)}'</span>`}</code>`;
 const sqGrid = (hit, pick) => `<div class="rs"${pick ? ' role="group" aria-label="Pick the parameter"' : ''}>${T.grid.map((w, i) => { const tag = pick ? 'button' : 'div', on = i === hit;
-  return `<${tag} class="rrow${on ? ' hit' : ''}"${pick ? ` data-a="sguess" data-i="${i}" ${busy ? 'disabled' : ''}` : ''}><span class="rn">${i + 1}</span><span class="rw">${esc(w)}</span>${on ? '<span class="rk">@p</span>' : ''}</${tag}>`; }).join('')}</div>`;
+  return `<${tag} class="rrow${on ? ' hit' : ''}"${pick ? ` data-a="sguess" data-i="${i}" ${busy ? 'disabled' : ''}` : ''}><span class="rn">${i + 1}</span><span class="rw">${esc(w)}</span>${on ? `<span class="rk">${modeOf(T).arcade ? '★' : '@p'}</span>` : ''}</${tag}>`; }).join('')}</div>`;
 const sqLog = (list, next) => `<ol class="qlog" aria-label="Clues so far">${list.map(c => `<li><span class="qn">${esc(nm(c.by))}</span><span class="qc">${esc(c.t ?? c.text)}</span></li>`).join('')}${next
   ? `<li class="qnow"><span class="qn">${esc(nm(next))}</span><span class="qc">${next === me ? 'your turn' : 'typing'}<i class="caret" aria-hidden="true"></i></span></li>` : ''}${!list.length && !next ? '<li class="qe">(0 rows)</li>' : ''}</ol>`;
 // A session id per player, for the vote: the order they sat down in, numbered the way a server numbers sessions.
 const spid = id => 51 + Math.max(0, members.findIndex(m => m.id === id));
 
+const arcadeWords = text => text.replace(/sniffer/g, 'infiltrator').replace(/Sniffer/g, 'Infiltrator').replace(/parameter/g, 'secret').replace(/spid /g, 'player #');
 function sniffView(L, lname, seated) {
+  const html = sniffViewRaw(L, lname, seated);
+  return modeOf(T).arcade ? arcadeWords(html) : html;
+}
+function sniffViewRaw(L, lname, seated) {
   const p = T.phase, r = sround(), knows = seated && !r.mine && r.word != null, total = roundsOf(T);
   const played = T.history.filter(h => !h.practice).length, label = T.practice ? 'Practice round' : `Round ${Math.min(played + (p === 'sresult' || p === 'over' ? 0 : 1), total)} of ${total}`;
   const join = !seated ? `<p class="note">You’re watching. <button class="btn" data-a="join">Take a seat</button> to play from the next round.</p>` : '';
-  const live = (hit, pick) => sqPanel(`${label} · ${T.grid.length} rows`, sqQuery(knows ? r.word : null) + sqGrid(knows ? r.secret : -1, pick));
+  const live = (hit, pick) => sqPanel(`${label} · ${T.grid.length} ${modeOf(T).arcade ? 'choices' : 'rows'}`, sqQuery(knows ? r.word : null) + sqGrid(knows ? r.secret : -1, pick));
   if (p === 'sclues') {
     const mineTurn = r.next === me;
     return `<div><h2 class="phase">${mineTurn ? 'Your turn: one-word clue' : r.next ? `${esc(nm(r.next))} is giving a clue` : 'Clues are in'}</h2><p class="sub">${r.mine
-      ? 'You’re the <b>sniffer</b>: you didn’t get the parameter. Read the others’ clues, work out the word, and blend in.'
-      : knows ? 'Show you know the parameter without handing it to the sniffer. No repeating a clue, and no saying the word itself.' : 'The clues come in one at a time.'}</p></div>
+      ? modeOf(T).arcade ? 'You’re the <b>infiltrator</b>: you didn’t get the secret. Read the clues and blend in!' : 'You’re the <b>sniffer</b>: you didn’t get the parameter. Read the others’ clues, work out the word, and blend in.'
+      : knows ? (modeOf(T).arcade ? 'Prove you know the secret without giving it away. No repeated clues or saying the answer!' : 'Show you know the parameter without handing it to the sniffer. No repeating a clue, and no saying the word itself.') : 'The clues come in one at a time.'}</p></div>
       ${live()}
       ${sqLog(r.cur, r.next)}
       ${mineTurn ? `<form class="form" id="cluef"><input type="text" id="cluein" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Your one-word clue" aria-label="Your one-word clue">
@@ -1687,7 +1710,7 @@ function sniffView(L, lname, seated) {
   }
   if (p === 'discuss') {
     const until = voteWaitUntil(`disc-${code}-${r.key}`, DISCUSS_MS);
-    return `<div><h2 class="phase">Who’s sniffing?</h2><p class="sub">Talk it over on the call: whose clue didn’t quite fit? The vote opens by itself when the timer runs out.</p></div>
+    return `<div><h2 class="phase">${modeOf(T).arcade ? 'Spot the infiltrator!' : 'Who’s sniffing?'}</h2><p class="sub">Talk it over on the call: whose clue didn’t quite fit? The vote opens by itself when the timer runs out.</p></div>
       <div class="row">${until > Date.now() ? `<p class="qtimer" data-until="${until}" data-fmt="clock">Vote opens in <b class="cd"></b></p>` : `<p class="qtimer">Opening the vote…</p>`}
         ${L ? `<button class="btn pri" data-a="sopen" ${busy ? 'disabled' : ''}>Open the vote now</button>` : ''}</div>
       ${sqLog(r.cur)}${live()}${join}`;
@@ -1695,7 +1718,7 @@ function sniffView(L, lname, seated) {
   if (p === 'svote') {
     const votes = sniffVotes(), voters = r.turns, mine = votes[me], done = voters.filter(id => votes[id]).length, all = done === voters.length;
     const until = all ? 0 : voteWaitUntil(`rev-${code}-${r.key}`, REVEAL_WAIT_MS), wait = until > Date.now() ? ` data-until="${until}" title="Giving everyone time to vote"` : '';
-    return `<div><h2 class="phase">KILL the sniffer’s session</h2><p class="sub">Vote for who you think the sniffer is. Nobody sees your vote until the reveal, and you can change it until then. A tie lets the sniffer get away.</p></div>
+    return `<div><h2 class="phase">${modeOf(T).arcade ? 'Vote out the infiltrator' : 'KILL the sniffer’s session'}</h2><p class="sub">Vote for who you think the sniffer is. Nobody sees your vote until the reveal, and you can change it until then. A tie lets the sniffer get away.</p></div>
       ${seated && r.turns.includes(me) ? `<div class="suspects" role="group" aria-label="Vote for the sniffer">${r.turns.filter(id => id !== me).map(id => `<button class="sus" data-a="svote" data-id="${esc(id)}" aria-pressed="${mine === id}" ${busy ? 'disabled' : ''}>${av(id)}<span>${esc(nm(id))}<span class="spid">spid ${spid(id)}</span></span></button>`).join('')}</div>` : seated ? '<p class="note">You’ll join the next round.</p>' : ''}
       <p class="note">${done} of ${voters.length} ${voters.length === 1 ? 'person has' : 'people have'} voted.</p>
       <div class="row">${L ? `<button class="btn pri" data-a="sreveal"${wait} ${busy || wait ? 'disabled' : ''}>Reveal the sniffer${wait ? '<span class="cd"></span>' : ''}</button>`
@@ -1703,7 +1726,7 @@ function sniffView(L, lname, seated) {
       ${sqLog(r.cur)}${join}`;
   }
   if (p === 'sguess') {
-    if (r.mine) return `<div><h2 class="phase">Caught! Name the parameter</h2><p class="sub">One guess: which row is <b>@p</b>? Get it right and you still score.</p></div>
+    if (r.mine) return `<div><h2 class="phase">${modeOf(T).arcade ? 'Caught! Name the secret' : 'Caught! Name the parameter'}</h2><p class="sub">${modeOf(T).arcade ? 'One guess: which answer is the secret?' : 'One guess: which row is <b>@p</b>?'} Get it right and you still score.</p></div>
       ${sqPanel(`${label} · pick one row`, sqQuery(null) + sqGrid(-1, true))}${sqLog(r.cur)}`;
     return `<div><h2 class="phase">${esc(nm(r.sniffer))} was caught</h2><p class="sub">They get one guess at the parameter. If they name it, they still score.</p></div>${live()}${sqLog(r.cur)}${join}`;
   }
@@ -1765,7 +1788,7 @@ function sniffCoach() {
 function sideView(d) {
   const seated = new Set(members.map(m => m.id));
   const playing = !['lobby', 'mode'].includes(T.phase);
-  if (isSniff() && playing) return sniffSide();
+  if (isSniff() && playing) return modeOf(T).arcade ? arcadeWords(sniffSide()) : sniffSide();
   const wrote = new Set(d.cur.map(c => c.by));
   const ld = leader();
   const pl = members.map(m => {
@@ -1785,7 +1808,7 @@ function sideView(d) {
 
 // Step-by-step coaching shown only during practice rounds, worded for each person's role.
 function coach(d) {
-  if (isSniff()) return sniffCoach();
+  if (isSniff()) return modeOf(T).arcade ? arcadeWords(sniffCoach()) : sniffCoach();
   if (!T.practice || !(me === d.guesser || d.givers.includes(me))) return '';
   const isG = me === d.guesser, g = esc(nm(d.guesser)), p = T.phase;
   const step = { pick: 1, clues: 2, review: 3, guess: 4, result: 5 }[p];
@@ -1819,7 +1842,7 @@ function stageView(d) {
     const cur = T.mode ? modeKey(T) : null;
     return `<div><h2 class="phase">Choose a mode</h2><p class="sub">${L ? 'Pick how this table plays. Open a mode to see how it works. You can change it later from the room setup.' : `${lname} is choosing how this table plays. Open a mode to read how it works.`}</p></div>
       <div class="modes">${Object.entries(MODES).map(([k, m]) => {
-        const open = modeOpen === k, off = m.phrases && !phrasesReady;
+        const open = modeOpen === k, off = !MODE_READY[k];
         return `<section class="mode${open ? ' open' : ''}"><button class="mhead" id="mh-${k}" data-a="modeInfo" data-id="${k}" aria-expanded="${open}" aria-controls="md-${k}" ${off ? 'disabled' : ''}>
           ${modePic(k)}<span class="mname">${m.name}${k === cur ? ' <span class="tag">Current</span>' : ''}${m.sniff ? ` <span class="tag">${SNIFF_MIN}+ players</span>` : ''}</span>
           <span class="mshort">${off ? 'Not available: the phrase list didn’t load.' : m.short}</span></button>
@@ -1833,11 +1856,11 @@ function stageView(d) {
       <div class="mystery back"><span class="lbl">Table ${esc(code)} · ${n === 1 ? 'player' : 'players'} seated</span><span class="w">${n}</span></div>
       <div class="row">${L ? `<button class="btn pri" data-a="practice" ${noStart ? 'disabled' : ''}>Start with a practice round</button>
         <button class="btn" data-a="start" ${noStart ? 'disabled' : ''}>Skip practice, ${md.sniff ? `play ${roundsOf(T)} rounds` : `deal ${cardsOf(T)} cards`}</button>` : ''}
-        <label class="row" style="gap:8px"><span class="note">Level</span><select id="level" style="width:auto" ${L ? '' : 'disabled'}>${Object.entries(LEVELS).map(([k, l]) => `<option value="${k}" ${k === lvl ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>
+        ${!md.arcade ? `<label class="row" style="gap:8px"><span class="note">Level</span><select id="level" style="width:auto" ${L ? '' : 'disabled'}>${Object.entries(LEVELS).map(([k, l]) => `<option value="${k}" ${k === lvl ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : ''}
         ${md.sniff ? `<label class="row" style="gap:8px"><span class="note">Rounds</span><select id="rounds" style="width:auto" ${L ? '' : 'disabled'}>${ROUND_COUNTS.map(v => `<option ${v === roundsOf(T) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`
           : `<label class="row" style="gap:8px"><span class="note">Deck size</span><select id="deck" style="width:auto" ${L ? '' : 'disabled'}>${DECK_SIZES.map(v => `<option ${v === cardsOf(T) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
         <button class="btn" data-a="invite">Copy invite</button></div>
-      <p class="note">${md.short} ${LEVELS[lvl].name}: ${esc(LEVELS[lvl].blurb.toLowerCase())}. ${md.sniff ? `${Object.keys(TDECKS[lvl]).length} topics at this level. The practice round always uses an easy topic.` : `${Object.keys(deckSet(T)[lvl]).length} ${noun()}s in this deck. Practice rounds always use easy ${noun()}s.`}</p>
+      <p class="note">${md.short} ${md.arcade ? 'All levels share the same fandom deck.' : `${LEVELS[lvl].name}: ${esc(LEVELS[lvl].blurb.toLowerCase())}.`} ${md.sniff ? `${Object.keys(topicDeck(T)).length} topics available. The practice round uses the same deck.` : `${Object.keys(deckSet(T)[lvl]).length} ${noun()}s in this deck. Practice rounds always use easy ${noun()}s.`}</p>
       ${tooFew() ? `<p class="note">${MIN_PLAYERS - n} more to go. Share the invite to bring more people in.</p>`
         : short ? `<p class="note">${md.name} needs at least ${SNIFF_MIN} players, so the sniffer has people to hide among. ${SNIFF_MIN - n} more to go.</p>` : ''}`;
   }

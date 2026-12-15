@@ -10,11 +10,12 @@ A word game for remote teams on a video call. Everyone writes a clue to help one
 |---|---|---|
 | **Classic** | Co-op, 3 to 10 | One player guesses a secret word from everyone else's one-word clues. Matching clues cancel out, and so do other forms of the same word (*run*, *running*, *ran*). 1,755 words across Easy, Medium and Hard. |
 | **Phrases** | Co-op, 3 to 10 | The secret is a phrase of up to five words, and clues can be up to three words. Two clues that share at least two meaningful words both cancel out, and no word from the phrase is allowed. Clues and guesses can use capitals and punctuation. 420 phrases. |
+| **Arcade Afterparty** | Points, 4 to 10 | A neon hidden-role game with 12 game, anime, and pop culture categories. Give clues, find the infiltrator, and score over 5, 8 or 10 rounds. |
 | **Parameter Sniffing** | Points, 4 to 10 | Everyone sees a topic and its 16 words, and everyone but the sniffer knows which word is the secret. Clues go round in turn, then the table talks for 90 seconds and votes. A caught sniffer can still score by naming the word. 60 topics; 5, 8 or 10 rounds. |
 
 Also at every table:
 
-- **Bots fill empty seats.** With fewer than seven people, bots join automatically so the table has seven players. They make room for people who join, play all three modes, and use the included clue decks without an AI service. A person remains the room leader.
+- **Bots fill empty seats.** With fewer than seven people, bots join automatically so the table has seven players. They make room for people who join, play all four modes, and use the included clue decks without an AI service. A person remains the room leader.
 - **A room leader.** The first person seated chooses the mode, level and length, starts the game, moves it on between rounds and can remove players. If the leader drops off for a couple of minutes, the next person takes over until they're back.
 - **A coached practice round** that walks everyone through each step and doesn't count.
 - **Close enough.** A plural of the word counts as right, and the rest of the table can vote a near miss in.
@@ -29,6 +30,7 @@ public/index.html    the whole game, one page with no build step
 public/words.js      Classic word decks (easy, medium, hard)
 public/phrases.js    Phrases decks
 public/topics.js     Parameter Sniffing topics
+public/arcade-topics.js  Arcade Afterparty categories and bot clues
 tests/               end-to-end tests that play the game in headless Microsoft Edge, and deck checks
 data/                saved tables (created on first run, not committed)
 ```
