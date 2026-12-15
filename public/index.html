@@ -1635,7 +1635,7 @@ function homeView() {
       <span class="av bot wobble" style="left:84%;top:-4%;background:#7be0e0">${BOT_FACE}</span>
     </div>
   </section>
-  <section class="ways" aria-labelledby="waysh"><h2 id="waysh">Three ways to play</h2>
+  <section class="ways" aria-labelledby="waysh"><h2 id="waysh">Four ways to play</h2>
     <p class="sub">Start a table, then choose one. The room leader can switch modes between games.</p>
     <div class="wgrid">${Object.entries(MODES).map(([k, m], i) => `<article class="way" style="--i:${i}">${modePic(k)}<div>
       <h3>${m.name}</h3><p class="wtags">${m.sniff ? `Points · ${SNIFF_MIN}+ players` : `Co-op · ${MIN_PLAYERS}+ players`}</p>
