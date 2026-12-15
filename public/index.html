@@ -410,7 +410,7 @@ const MODES = {
     detail: ['The secret is a phrase of up to five words, like <i>piece of cake</i> or <i>hot air balloon</i>.', 'Clues can be up to three words, but sharing two or more words with another clue cancels both, and no word from the phrase is allowed.', 'A guess counts if it has the phrase’s words. Capitals, <i>a</i>, <i>an</i>, <i>the</i> and plurals don’t matter.', 'A harder, wordier game for groups who know Classic.'] },
   arcade: { name: 'Arcade Afterparty', sniff: true, arcade: true, short: 'A secret fandom. One player is bluffing.',
     blurb: 'Enter a neon world of games, anime and pop culture. One player is the infiltrator: trade clues, spot the bluff and protect the secret.',
-    detail: ['Explore 16-answer boards inspired by games, anime and pop culture.', 'One player is the infiltrator and does not know the secret. Everyone gives a one-word clue.', 'Discuss and vote to catch the infiltrator. If caught, they can still score by naming the secret.', 'Play with friends or bots over 5, 8 or 10 rounds.'] },
+    detail: ['Explore 10-choice boards inspired by games, anime and pop culture.', 'One player is the infiltrator and does not know the secret. Everyone gives a one-word clue.', 'Discuss and vote to catch the infiltrator. If caught, they can still score by naming the secret.', 'Play with friends or bots over 5, 8 or 10 rounds.'] },
   sniff: { name: 'Parameter Sniffing', sniff: true, short: 'One of you didn’t get the word. Sniff them out.',
     blurb: 'Everyone gets the secret word except one player, the sniffer. Take turns giving one-word clues, talk it over, then vote. Catch the sniffer before they work out the word.',
     detail: ['Everyone sees a topic and its 16 words. All but one of you also get the secret word, the parameter.', 'The one who didn’t is the sniffer: they read everyone else’s clues and try to blend in.', 'Take turns giving a one-word clue that proves you know the word without giving it away, then talk it over and vote.', 'Catch the sniffer and the team scores, unless they can name the word. Points add up over the rounds.'] } };
@@ -615,9 +615,20 @@ function serverBackend(info) {
   // Each listener runs on its own, so one that fails can't stop the rest from hearing about the change.
   const load = (c, all) => { for (const k of Object.keys(S)) if (tc(k) === c) delete S[k]; Object.assign(S, all || {}); loaded.add(c);
     (subs.get(c) || []).forEach(f => { try { f(); } catch (e) { console.error(e); } }); };
-  const api = async (url, body) => {
+  const seatJobs = new Map();
+  const seat = c => {
+    if (!seatJobs.has(c)) seatJobs.set(c, (async () => {
+      const key = `nodupes-arcade-seat-${c}-${id}`, saved = localStorage.getItem(key);
+      const response = await fetch('api/arcade/seat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: c, id, token: saved || undefined }) });
+      const data = await response.json();
+      if (!response.ok || !data.token) throw { code: data.code || 'permission_denied' };
+      localStorage.setItem(key, data.token); return data.token;
+    })());
+    return seatJobs.get(c);
+  };
+  const api = async (url, body, room = null) => {
     let r;
-    try { r = await fetch(url, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+    try { const token = room ? await seat(room) : null; const headers = { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(token ? { 'X-Arcade-Token': token } : {}) }; r = await fetch(url, body === undefined ? { cache: 'no-store', headers } : { method: 'POST', headers, body: JSON.stringify(body) }); }
     catch { throw { code: 'unavailable' }; }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw { code: j.code || 'unavailable', status: r.status };
@@ -628,21 +639,25 @@ function serverBackend(info) {
     subs.get(c).add(f);
     let st = streams.get(c);
     if (!st) {
-      const es = new EventSource('api/events?code=' + encodeURIComponent(c));
-      st = { es, n: 0 }; streams.set(c, st);
-      es.onmessage = e => { try { load(c, JSON.parse(e.data).docs); } catch {} };
+      st = { es: null, n: 0 }; streams.set(c, st);
+      const owned = st;
+      seat(c).then(token => {
+        if (streams.get(c) !== owned) return;
+        const es = new EventSource('api/events?code=' + encodeURIComponent(c) + '&token=' + encodeURIComponent(token));
+        owned.es = es; es.onmessage = e => { try { load(c, JSON.parse(e.data).docs); } catch {} };
+      }).catch(e => console.error('Could not authorize this seat', e));
     }
     st.n++;
     if (loaded.has(c)) f();
-    return () => { subs.get(c)?.delete(f); if (--st.n <= 0) { st.es.close(); streams.delete(c); loaded.delete(c); } };
+    return () => { subs.get(c)?.delete(f); if (--st.n <= 0) { st.es?.close(); streams.delete(c); loaded.delete(c); } };
   };
-  const write = async (op, p, data) => { const j = await api('api/write', { op, path: p, data }); load(tc(p), j.docs); };
+  const write = async (op, p, data) => { const j = await api('api/write', { op, path: p, data }, tc(p)); load(tc(p), j.docs); };
   const dref = p => ({ id: p.split('/').pop(), path: p,
-    get: async () => { const j = await api('api/doc?path=' + encodeURIComponent(p)); return docOf(p, j.exists, j.data); },
+    get: async () => { const j = await api('api/doc?path=' + encodeURIComponent(p), undefined, tc(p)); return docOf(p, j.exists, j.data); },
     set: d => write('set', p, d), update: d => write('update', p, d), delete: () => write('delete', p),
     onSnapshot: n => watch(tc(p), () => n(sd(p))), collection: c => cref(p + '/' + c) });
   const cref = p => ({ path: p, doc: id => dref(p + '/' + (id || Math.random().toString(36).slice(2))),
-    get: async () => { const j = await api('api/col?path=' + encodeURIComponent(p)); const docs = (j.docs || []).map(d => docOf(p + '/' + d.id, true, d.data)); return { docs, size: docs.length, empty: !docs.length, metadata: meta }; },
+    get: async () => { const j = await api('api/col?path=' + encodeURIComponent(p), undefined, tc(p)); const docs = (j.docs || []).map(d => docOf(p + '/' + d.id, true, d.data)); return { docs, size: docs.length, empty: !docs.length, metadata: meta }; },
     onSnapshot: n => watch(tc(p), () => n(sc(p))) });
   // Who you are: a random id kept in this browser. ?as=Name gives each tab its own player for testing.
   const as = new URLSearchParams(location.search).get('as');
@@ -651,6 +666,7 @@ function serverBackend(info) {
   const U = { id: async () => id, can: async () => true,
     profiles: async ids => api('api/users?ids=' + encodeURIComponent(ids.join(','))) };
   SERVER = {
+    async arcade(action, data = {}) { const j = await api('api/arcade/action', { code, action, ...data }, code); load(code, j.docs); },
     name: () => as || localStorage.getItem(NAME_KEY) || '',
     async setName(n) { if (!as) localStorage.setItem(NAME_KEY, n); await api('api/users', { id, name: n }); },
   };
@@ -743,14 +759,14 @@ function closeVotes() {
 // Each deal is keyed by game, round and redeal, so a value sealed for an earlier deal never matches this one.
 const dealKey = () => `${T.game}.${T.history.length}.${T.deal}`;
 function sround() {
-  const key = dealKey(), r = T.history.length, sniffer = unseal(T.sn, key), secret = Number(unseal(T.sx, key));
+  const key = dealKey(), r = T.history.length, arcade = modeOf(T).arcade, sniffer = arcade ? T.arcadeSniffer : unseal(T.sn, key), secret = arcade ? T.arcadeSecret : Number(unseal(T.sx, key));
   // Turns run round everyone dealt in, from the round's random first player, skipping anyone who has left.
   const f = T.order.length ? T.first % T.order.length : 0, order = [...T.order.slice(f), ...T.order.slice(0, f)];
   const seated = new Set(members.map(m => m.id)), turns = order.filter(id => seated.has(id));
   const cur = clues.filter(c => c.game === T.game && c.round === r && c.deal === T.deal).sort((a, b) => (a.i ?? 0) - (b.i ?? 0));
   const said = new Set(cur.map(c => c.by)), next = turns.find(id => !said.has(id)) || null;
   return { key, r, sniffer, secret, word: Number.isInteger(secret) ? T.grid[secret] ?? null : null, order, turns, cur, next,
-    done: turns.length > 0 && !next, mine: sniffer === me };
+    done: turns.length > 0 && !next, mine: arcade ? !!T.arcadeMine : sniffer === me };
 }
 // This deal's votes, voter -> suspect, read from the seats of people still seated, as close-enough votes are.
 function sniffVotes() {
@@ -1236,6 +1252,7 @@ function startGame(practice) {
   return act(() => {
     if (!['lobby', 'over'].includes(T.phase) || tooFew()) return;
     const game = (T.game || 0) + 1, level = levelOf(T);
+    if (modeOf(T).arcade) return SERVER.arcade('start', { practice });
     if (isSniff()) return sniffReady() ? tref().update({ ...sniffDeal(game, 0, 0, practice, []), phase: 'sclues', game, level, history: [], practice, votes: {} }) : undefined;
     const order = members.map(m => m.id), N = cardsOf(T);
     const { deck, seen } = dealDeck(level, N * 5);
@@ -1356,28 +1373,28 @@ const A = {
     if (!order.length) return tref().update({ phase: 'lobby' });
     return tref().update({ phase: 'pick', order, skip, pick: null, word: null, shown: [], guess: '', ...prac });
   })),
-  lobby: lead(() => act(() => tref().update({ phase: 'lobby' }))),
+  lobby: lead(() => act(() => modeOf(T).arcade ? SERVER.arcade('lobby') : tref().update({ phase: 'lobby' }))),
   // Parameter Sniffing. A clue goes on its own doc, numbered by turn; the last one of the round opens the talk.
   rounds: lead(v => ROUND_COUNTS.includes(v) && act(() => tref().update({ rounds: v }))),
-  sclue: text => act(async () => { const r = sround(); if (T.phase !== 'sclues' || r.next !== me) return;
+  sclue: text => act(async () => { if (modeOf(T).arcade) return SERVER.arcade('clue', { text }); const r = sround(); if (T.phase !== 'sclues' || r.next !== me) return;
     await db.doc(`tables/${code}/clues/${T.game}-${r.r}-${T.deal}-${me}`).set({ game: T.game, round: r.r, deal: T.deal, by: me, text, i: r.cur.length });
     if (r.turns.every(id => id === me || r.cur.some(c => c.by === id))) { const now = (await tref().get()).data(); if (now?.phase === 'sclues' && now.deal === T.deal) await tref().update({ phase: 'discuss' }); } }),
-  sopen: lead(() => act(async () => { if ((await tref().get()).data()?.phase !== 'discuss') return; return tref().update({ phase: 'svote' }); })),
+  sopen: lead(() => act(async () => { if (modeOf(T).arcade) return SERVER.arcade('open'); if ((await tref().get()).data()?.phase !== 'discuss') return; return tref().update({ phase: 'svote' }); })),
   // A vote lives on the voter's own seat, so two people voting at once can't overwrite each other.
-  svote: id => act(() => { const r = sround(); if (T.phase !== 'svote' || id === me || !r.turns.includes(id) || !r.turns.includes(me)) return;
+  svote: id => act(() => { if (modeOf(T).arcade) return SERVER.arcade('vote', { suspect: id }); const r = sround(); if (T.phase !== 'svote' || id === me || !r.turns.includes(id) || !r.turns.includes(me)) return;
     return mref(me).update({ sv: `${r.key}:${id}` }); }),
   // Caught only with the most votes outright: a tie lets the sniffer get away. A caught sniffer who is still here
   // gets one guess at the word.
-  sreveal: lead(() => act(() => { if (T.phase !== 'svote') return;
+  sreveal: lead(() => act(() => { if (modeOf(T).arcade) return SERVER.arcade('reveal'); if (T.phase !== 'svote') return;
     const r = sround(), votes = sniffVotes(), tally = {};
     for (const t of Object.values(votes)) tally[t] = (tally[t] || 0) + 1;
     const top = Math.max(0, ...Object.values(tally));
     const caught = top > 0 && tally[r.sniffer] === top && Object.values(tally).filter(v => v === top).length === 1;
     if (caught && members.some(m => m.id === r.sniffer)) return tref().update({ phase: 'sguess', votes });
     return finishRound(r, votes, caught, null); })),
-  sguess: i => act(() => { const r = sround(); if (T.phase !== 'sguess' || !r.mine || !(i >= 0 && i < 16)) return; return finishRound(r, T.votes, true, i); }),
+  sguess: i => act(() => { if (modeOf(T).arcade) return SERVER.arcade('guess', { index: i }); const r = sround(); if (T.phase !== 'sguess' || !r.mine || !(i >= 0 && i < 16)) return; return finishRound(r, T.votes, true, i); }),
   // After a round: the next deal, the leaderboard after the last round, or from practice, the real game or more practice.
-  snext: lead((again = false) => act(() => { if (T.phase !== 'sresult' || tooFew()) return;
+  snext: lead((again = false) => act(() => { if (modeOf(T).arcade) return SERVER.arcade('next', { again }); if (T.phase !== 'sresult' || tooFew()) return;
     const wasPractice = !!T.practice;
     if (!wasPractice && T.history.filter(h => !h.practice).length >= roundsOf(T)) return tref().update({ phase: 'over' });
     if (!sniffReady()) return;
@@ -1424,6 +1441,7 @@ const isLeader = () => leader() === me;
 const leaderDone = new Set();
 function leaderTick() {
   if (mode !== 'table' || !T || !db || busy || !isLeader()) return;
+  if (modeOf(T).arcade) return;
   if (botTick()) return;
   if (isSniff()) return sniffTick();
   if (T.phase === 'clues') return cluesAllIn();
@@ -1656,7 +1674,13 @@ function sniffRules(arcade = false) {
     'Caught, and the sniffer gets one guess at the word. Right: the sniffer scores 1. Wrong: everyone else scores 1. Never caught: the sniffer scores 2.',
     'Play 5, 8 or 10 rounds, with a new sniffer each round. Most points at the end wins.',
     'A new table starts by choosing a mode, and the leader can change it from the room setup. First time? Choose <b>Start with a practice round</b>: a coach walks everyone through it, and it doesn’t score.'];
-  return arcade ? rules.map(arcadeWords) : rules;
+  if (arcade) {
+    rules[2] = 'Informed players see a category, ten shuffled choices and the marked secret. The infiltrator sees CATEGORY CLASSIFIED and only the clue log until voting ends. Spectators cannot see protected round information.';
+    rules[3] = 'An informed player gives the first one-word clue, then turns follow a shuffled order. Show you know the secret without giving it away. Do not repeat a clue or say the answer.';
+    rules[7] = 'If caught, the infiltrator sees the real category and the same ten unmarked choices for one comeback guess. The secret is revealed to everyone when the round resolves. Correct comeback: infiltrator scores 1. Wrong: everyone else scores 1. Escape: infiltrator scores 2.';
+    return rules.map(arcadeWords);
+  }
+  return rules;
 }
 function rulesBlock(k = 'classic') {
   const m = MODES[k] || MODES.classic, ph = m.phrases, it = ph ? 'phrase' : 'word';
@@ -1697,7 +1721,7 @@ function sniffViewRaw(L, lname, seated) {
   const p = T.phase, r = sround(), knows = seated && !r.mine && r.word != null, total = roundsOf(T);
   const played = T.history.filter(h => !h.practice).length, label = T.practice ? 'Practice round' : `Round ${Math.min(played + (p === 'sresult' || p === 'over' ? 0 : 1), total)} of ${total}`;
   const join = !seated ? `<p class="note">You’re watching. <button class="btn" data-a="join">Take a seat</button> to play from the next round.</p>` : '';
-  const live = (hit, pick) => sqPanel(`${label} · ${T.grid.length} ${modeOf(T).arcade ? 'choices' : 'rows'}`, sqQuery(knows ? r.word : null) + sqGrid(knows ? r.secret : -1, pick));
+  const live = (hit, pick) => modeOf(T).arcade && !T.topic ? sqPanel(label, '<div class="arcade-query"><strong>CATEGORY CLASSIFIED</strong><span>Read the clues. Keep your poker face.</span></div>') : sqPanel(`${label} · ${T.grid.length} ${modeOf(T).arcade ? 'choices' : 'rows'}`, sqQuery(knows ? r.word : null) + sqGrid(knows ? r.secret : -1, pick));
   if (p === 'sclues') {
     const mineTurn = r.next === me;
     return `<div><h2 class="phase">${mineTurn ? 'Your turn: one-word clue' : r.next ? `${esc(nm(r.next))} is giving a clue` : 'Clues are in'}</h2><p class="sub">${r.mine
@@ -1716,14 +1740,14 @@ function sniffViewRaw(L, lname, seated) {
       ${sqLog(r.cur)}${live()}${join}`;
   }
   if (p === 'svote') {
-    const votes = sniffVotes(), voters = r.turns, mine = votes[me], done = voters.filter(id => votes[id]).length, all = done === voters.length;
+    const votes = sniffVotes(), voters = r.turns, mine = votes[me], done = modeOf(T).arcade ? T.arcadeVotes || 0 : voters.filter(id => votes[id]).length, all = done === voters.length;
     const until = all ? 0 : voteWaitUntil(`rev-${code}-${r.key}`, REVEAL_WAIT_MS), wait = until > Date.now() ? ` data-until="${until}" title="Giving everyone time to vote"` : '';
     return `<div><h2 class="phase">${modeOf(T).arcade ? 'Vote out the infiltrator' : 'KILL the sniffer’s session'}</h2><p class="sub">Vote for who you think the sniffer is. Nobody sees your vote until the reveal, and you can change it until then. A tie lets the sniffer get away.</p></div>
       ${seated && r.turns.includes(me) ? `<div class="suspects" role="group" aria-label="Vote for the sniffer">${r.turns.filter(id => id !== me).map(id => `<button class="sus" data-a="svote" data-id="${esc(id)}" aria-pressed="${mine === id}" ${busy ? 'disabled' : ''}>${av(id)}<span>${esc(nm(id))}<span class="spid">spid ${spid(id)}</span></span></button>`).join('')}</div>` : seated ? '<p class="note">You’ll join the next round.</p>' : ''}
       <p class="note">${done} of ${voters.length} ${voters.length === 1 ? 'person has' : 'people have'} voted.</p>
       <div class="row">${L ? `<button class="btn pri" data-a="sreveal"${wait} ${busy || wait ? 'disabled' : ''}>Reveal the sniffer${wait ? '<span class="cd"></span>' : ''}</button>`
         : `<span class="note">Waiting for ${lname} to reveal the sniffer once everyone has voted.</span>`}</div>
-      ${sqLog(r.cur)}${join}`;
+      ${sqLog(r.cur)}${modeOf(T).arcade ? live() : ''}${join}`;
   }
   if (p === 'sguess') {
     if (r.mine) return `<div><h2 class="phase">${modeOf(T).arcade ? 'Caught! Name the secret' : 'Caught! Name the parameter'}</h2><p class="sub">${modeOf(T).arcade ? 'One guess: which answer is the secret?' : 'One guess: which row is <b>@p</b>?'} Get it right and you still score.</p></div>
@@ -1775,7 +1799,7 @@ function sniffCoach() {
   if (!T.practice) return '';
   const r = sround(), sn = r.mine;
   const tips = {
-    sclues: sn ? ['You’re the sniffer this round: you didn’t get the parameter, the secret word.', 'Read the clues as they come in, guess which row they point to, and give a clue that fits it.']
+    sclues: sn ? (modeOf(T).arcade ? ['You’re the infiltrator. The category and choices are classified until voting ends.', 'Read only the clues you have heard and give a one-word clue that blends in.'] : ['You’re the sniffer this round: you didn’t get the parameter, the secret word.', 'Read the clues as they come in, guess which row they point to, and give a clue that fits it.'])
       : ['The marked row is the parameter, the secret word. One of you didn’t get it: the sniffer.', 'Give a one-word clue that shows you know it, but not so obvious that the sniffer can work it out.'],
     discuss: ['Talk it over on the call: whose clue didn’t quite fit?', 'The vote opens when the timer runs out, or when the leader opens it.'],
     svote: ['Vote for who you think the sniffer is. Nobody sees your vote until the reveal.'],

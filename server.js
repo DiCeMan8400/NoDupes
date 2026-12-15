@@ -1,6 +1,7 @@
 // No Dupes game server.
 // Serves the game page and keeps every table in sync between players.
 // Needs Node.js 18 or newer. The optional @anthropic-ai/sdk supports the AI endpoints.
+import { arcadeEngine } from './arcade-server.js';
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
@@ -76,10 +77,10 @@ const CODE_RE = new RegExp(`^${CODE}$`);
 const codeOf = p => p.split('/')[1];
 const depth = p => p.split('/').length;
 
-function tableDocs(code) {
+function tableDocs(code, token) {
   const out = {}, pre = `tables/${code}`;
   for (const [p, d] of docs) if (p === pre || p.startsWith(pre + '/')) out[p] = d;
-  return out;
+  return arcade.projection(code, token, out);
 }
 function dropTable(code) {
   const pre = `tables/${code}`;
@@ -102,8 +103,7 @@ function broadcast(code) {
   pending.add(code);
   setTimeout(() => {
     pending.delete(code);
-    const msg = `data: ${JSON.stringify({ docs: tableDocs(code) })}\n\n`;
-    for (const res of streams.get(code) || []) res.write(msg);
+    for (const res of streams.get(code) || []) res.write(`data: ${JSON.stringify({ docs: tableDocs(code, res.arcadeToken) })}\n\n`);
   }, 15);
 }
 
@@ -111,12 +111,14 @@ function broadcast(code) {
 const isPlainObject = v => v && typeof v === 'object' && !Array.isArray(v);
 // Deck sizes the game offers. public/index.html has the same list.
 const DECK_SIZES = [8, 13, 20];
-function write(op, p, data) {
+const arcade = arcadeEngine({docs: () => docs, save: scheduleSave, broadcast});
+function write(op, p, data, token) {
   if (typeof p !== 'string' || !DOC_RE.test(p)) return [400, { code: 'invalid_argument', message: 'Bad path' }];
+  try { arcade.guard(op, p, data, token); } catch(e) { return [403, {code: "permission_denied", message:e.message}]; }
   const code = codeOf(p);
   if (op === 'delete') {
     // Nothing to delete: say so without marking the table as in use.
-    if (!docs.has(p)) return [200, { ok: true, docs: tableDocs(code) }];
+    if (!docs.has(p)) return [200, { ok: true, docs: tableDocs(code, token) }];
     docs.delete(p);
   }
   else {
@@ -138,7 +140,7 @@ function write(op, p, data) {
     } else return [400, { code: 'invalid_argument', message: 'Unknown operation' }];
   }
   // A table counts as in use only while it has documents.
-  const now = tableDocs(code);
+  const now = tableDocs(code, token);
   if (Object.keys(now).length) touched.set(code, Date.now()); else touched.delete(code);
   scheduleSave();
   broadcast(code);
@@ -289,6 +291,7 @@ const server = (TLS ? https : http).createServer(TLS || {}, async (req, res) => 
   try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('Bad request'); }
   const p = url.pathname, q = url.searchParams;
   const ip = clientIp(req);
+  const token = req.headers['x-arcade-token'] || q.get('token') || '';
   try {
     if (!p.startsWith('/api/')) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
@@ -299,8 +302,9 @@ const server = (TLS ? https : http).createServer(TLS || {}, async (req, res) => 
     if (req.method === 'GET' && p === '/api/events') {
       const code = String(q.get('code') || '').toUpperCase();
       if (!CODE_RE.test(code)) return send(res, 400, { code: 'invalid_argument' });
+      res.arcadeToken = token;
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
-      res.write(`retry: 2000\ndata: ${JSON.stringify({ docs: tableDocs(code) })}\n\n`);
+      res.write(`retry: 2000\ndata: ${JSON.stringify({ docs: tableDocs(code, token) })}\n\n`);
       if (!streams.has(code)) streams.set(code, new Set());
       streams.get(code).add(res);
       const ping = setInterval(() => res.write(': ping\n\n'), 25e3);
@@ -310,13 +314,13 @@ const server = (TLS ? https : http).createServer(TLS || {}, async (req, res) => 
     if (req.method === 'GET' && p === '/api/doc') {
       const dp = String(q.get('path') || '');
       if (!DOC_RE.test(dp)) return send(res, 400, { code: 'invalid_argument' });
-      return send(res, 200, { exists: docs.has(dp), data: docs.get(dp) ?? null });
+      return send(res, 200, { exists: docs.has(dp), data: tableDocs(codeOf(dp), token)[dp] ?? null });
     }
     if (req.method === 'GET' && p === '/api/col') {
       const cp = String(q.get('path') || '');
       if (!COL_RE.test(cp)) return send(res, 400, { code: 'invalid_argument' });
       const n = depth(cp) + 1, out = [];
-      for (const [k, d] of docs) if (k.startsWith(cp + '/') && depth(k) === n) out.push({ id: k.split('/').pop(), data: d });
+      for (const [k, d] of docs) if (k.startsWith(cp + '/') && depth(k) === n) out.push({ id: k.split('/').pop(), data: tableDocs(codeOf(cp), token)[k] });
       out.sort((a, b) => a.id < b.id ? -1 : 1);
       return send(res, 200, { docs: out });
     }
@@ -328,9 +332,13 @@ const server = (TLS ? https : http).createServer(TLS || {}, async (req, res) => 
     if (fromAnotherSite(req)) return send(res, 403, { code: 'permission_denied', message: 'Send JSON from the game page' });
 
     const body = await readBody(req);
+    if (p === '/api/arcade/seat' || p === '/api/arcade/action') {
+      if (!CODE_RE.test(String(body.code || ''))) return send(res, 400, {code:'invalid_argument'});
+      try { const result = p.endsWith('seat') ? arcade.seat(body.code, body.id, body.token) : arcade.action(body.code, token, body); return send(res, 200, {...result, docs:tableDocs(body.code, result.token || token)}); } catch(e) {return send(res, e.status || 400, {code:'permission_denied', message:e.message});}
+    }
     if (p === '/api/write') {
       if (!allow(ip, 'w', 900)) return send(res, 429, { code: 'rate_limited' });
-      const [s, out] = write(body.op, body.path, body.data);
+      const [s, out] = write(body.op, body.path, body.data, token);
       return send(res, s, out);
     }
     if (p === '/api/users') {
